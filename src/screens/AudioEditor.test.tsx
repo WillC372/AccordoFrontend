@@ -225,3 +225,34 @@ test("separar voz y acompañamiento del clip seleccionado", async () => {
   expect(calls.find((c) => c.cmd === "separate_clip")?.args).toEqual({ trackId: "t1", clipId: "c1" });
   expect(await screen.findByText(/separados en dos pistas nuevas/)).toBeInTheDocument();
 });
+
+test("grabar: empieza, muestra tiempo y nivel, y al detener añade la toma", async () => {
+  const user = userEvent.setup();
+  const calls: { cmd: string; args: unknown }[] = [];
+  let seconds = 0;
+  mockIPC((cmd, args) => {
+    calls.push({ cmd, args });
+    if (cmd === "audio_transport") return { available: true, playing: false, positionSeconds: 0, lengthSeconds: 3, device: null };
+    if (cmd === "asset_peaks") return { sampleRate: SR, framesPerPeak: 256, min: [-60], max: [60] };
+    if (cmd === "start_recording") return { recording: true, seconds: 0, peak: 0, device: "Mic" };
+    if (cmd === "recording_status") return { recording: true, seconds: (seconds += 1.5), peak: 0.5, device: "Mic" };
+    if (cmd === "stop_recording") return project();
+    return null;
+  });
+  const setProject = vi.fn();
+  render(
+    <ToastProvider>
+      <TransportProvider>
+        <AudioEditor project={project()} run={vi.fn(async () => {})} setProject={setProject} />
+      </TransportProvider>
+    </ToastProvider>,
+  );
+  await user.click(screen.getByLabelText(/Reproducir el proyecto mientras grabo/));
+  await user.click(await screen.findByRole("button", { name: /Grabar/ }));
+  expect(calls.find((c) => c.cmd === "start_recording")?.args).toEqual({ playAlong: false });
+  expect(await screen.findByRole("status", { name: /Grabando: 0:01/ }, { timeout: 2000 })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: /Detener/ }));
+  await waitFor(() => expect(setProject).toHaveBeenCalled());
+  expect(await screen.findByText(/Toma añadida/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Grabar/ })).toBeInTheDocument();
+});

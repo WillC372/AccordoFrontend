@@ -385,5 +385,15 @@
   "separate.run": "Separar",
   "separate.running": "Separando…",
   "separate.done": "Voz y acompañamiento separados en dos pistas nuevas.",
-  "cmd.separate": "separar voz y acompañamiento"
+  "cmd.separate": "separar voz y acompañamiento",
+  "record.start": "Grabar",
+  "record.hint": "Graba desde el micrófono o la interfaz predeterminada del sistema, a partir del cursor",
+  "record.play_along": "Reproducir el proyecto mientras grabo",
+  "record.live": "Grabando: {time}",
+  "record.level": "Nivel de entrada",
+  "record.clip": "Saturación",
+  "record.stop": "Detener",
+  "record.cancel": "Descartar la toma",
+  "record.done": "Toma añadida como pista nueva. Clasifica sus derechos en el panel Derechos.",
+  "cmd.record": "grabar audio"
 }

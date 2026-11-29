@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Gauge, Mic2, Music4, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
+import { Circle, Copy, Gauge, Mic2, Music4, Scissors, Square, Trash2, X, ZoomIn, ZoomOut } from "lucide-react";
 import {
   api,
   clipPayload,
@@ -9,6 +9,7 @@ import {
   type InstrumentView,
   type PeaksView,
   type ProjectView,
+  type RecordingView,
   type TrackView,
 } from "../lib/api";
 import { FAMILIES } from "./ScoreEditor";
@@ -276,6 +277,8 @@ export function AudioEditor({
           <ZoomIn size={16} />
         </button>
         <span className="toolbar-sep" aria-hidden />
+        {setProject && <RecordControl setProject={setProject} />}
+        <span className="toolbar-sep" aria-hidden />
         <button className="btn" disabled={!canSplit} onClick={splitAtPlayhead} title={t("audio.split_hint")}>
           <Scissors size={16} /> {t("audio.split")}
         </button>
@@ -451,6 +454,87 @@ function ClipBox({
       onFocus={onSelect}
     >
       <Waveform clip={clip} peaks={peaks} pps={pps} sampleRate={sampleRate} color={track.color} width={width} />
+    </div>
+  );
+}
+
+/** Grabación desde la entrada de audio en la posición del cursor. */
+function RecordControl({ setProject }: { setProject: (p: ProjectView) => void }) {
+  const [status, setStatus] = useState<RecordingView | null>(null);
+  const [playAlong, setPlayAlong] = useState(true);
+  const [level, setLevel] = useState(0);
+  const toast = useToast();
+  const { refresh } = useTransport();
+  const recording = !!status?.recording;
+
+  useEffect(() => {
+    if (!recording) return;
+    const id = window.setInterval(() => {
+      api
+        .recordingStatus()
+        .then((s) => {
+          setStatus(s);
+          setLevel(s.peak);
+        })
+        .catch(() => {});
+    }, 200);
+    return () => window.clearInterval(id);
+  }, [recording]);
+
+  const start = async () => {
+    try {
+      setStatus(await api.startRecording(playAlong));
+      refresh();
+    } catch (e) {
+      toast("error", errorMessage(e));
+    }
+  };
+  const stop = async () => {
+    try {
+      setProject(await api.stopRecording());
+      toast("success", t("record.done"));
+    } catch (e) {
+      toast("error", errorMessage(e));
+    } finally {
+      setStatus(null);
+      setLevel(0);
+      refresh();
+    }
+  };
+  const cancel = async () => {
+    await api.cancelRecording().catch(() => {});
+    setStatus(null);
+    setLevel(0);
+    refresh();
+  };
+
+  if (!recording) {
+    return (
+      <>
+        <button className="btn" onClick={start} title={t("record.hint")}>
+          <Circle size={14} className="record-dot" /> {t("record.start")}
+        </button>
+        <label className="check small">
+          <input type="checkbox" checked={playAlong} onChange={(e) => setPlayAlong(e.target.checked)} /> {t("record.play_along")}
+        </label>
+      </>
+    );
+  }
+  const db = level > 0 ? 20 * Math.log10(level) : -60;
+  return (
+    <div className="record-live" role="status" aria-label={t("record.live", { time: formatTime(status!.seconds) })}>
+      <span className="record-dot pulse" aria-hidden>
+        ●
+      </span>
+      <span className="mono">{formatTime(status!.seconds)}</span>
+      <meter min={-60} max={0} high={-6} optimum={-18} value={Math.max(-60, db)} aria-label={t("record.level")} />
+      {level >= 0.99 && <span className="badge warn">{t("record.clip")}</span>}
+      <button className="btn btn-primary" onClick={stop}>
+        <Square size={14} /> {t("record.stop")}
+      </button>
+      <button className="btn icon-btn" onClick={cancel} title={t("record.cancel")} aria-label={t("record.cancel")}>
+        <X size={14} />
+      </button>
     </div>
   );
 }
