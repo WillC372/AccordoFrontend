@@ -54,6 +54,8 @@ function setup(recent: RecentProject[] = []) {
         return { project, recoveryAvailable: false, recoveryWrittenMs: null };
       case "list_versions":
         return [];
+      case "audio_transport":
+        return { available: false, playing: false, positionSeconds: 0, lengthSeconds: 0, device: null };
       case "export_check":
         return { decision: "blocked", reasons: ["rights.unknown_origin_blocks_distribution"] };
       case "execute": {
@@ -132,4 +134,58 @@ test("la evaluación de derechos muestra el bloqueo y su motivo", async () => {
   await user.click(await screen.findByRole("button", { name: /^Huayno/ }));
   expect(await screen.findAllByText("Bloqueado hasta clasificar")).toHaveLength(2);
   expect(screen.getAllByText("No se puede distribuir material de procedencia desconocida.").length).toBeGreaterThan(0);
+});
+
+test("importar audio llama al núcleo y la barra de transporte se habilita", async () => {
+  const user = userEvent.setup();
+  const calls: Call[] = [];
+  let project = baseProject();
+  let playing = false;
+  mockIPC((cmd, args) => {
+    calls.push({ cmd, args: (args ?? {}) as Record<string, unknown> });
+    switch (cmd) {
+      case "recent_projects":
+        return [{ path: "/a/Huayno.accordo", title: "Huayno", openedMs: 0, missing: false }];
+      case "open_project":
+        return { project, recoveryAvailable: false, recoveryWrittenMs: null };
+      case "plugin:dialog|open":
+        return "/home/u/Toma quena.wav";
+      case "import_audio":
+        project = {
+          ...project,
+          dirty: true,
+          canUndo: true,
+          tracks: [
+            { id: "t1", name: "Toma quena", kind: "audio", color: 0, volumeDb: 0, pan: 0, mute: false, solo: false, instrumentId: null, noteCount: 0, clipCount: 1 },
+          ],
+        };
+        return project;
+      case "audio_play":
+        playing = true;
+        return { available: true, playing, positionSeconds: 0.5, lengthSeconds: 2, device: "Altavoces" };
+      case "audio_transport":
+        return { available: playing, playing, positionSeconds: playing ? 0.5 : 0, lengthSeconds: 2, device: null };
+      case "export_check":
+        return { decision: "allowed" };
+      case "list_versions":
+        return [];
+      default:
+        return null;
+    }
+  });
+  renderApp();
+  await user.click(await screen.findByRole("button", { name: /^Huayno/ }));
+  const play = await screen.findByRole("button", { name: "Reproducir (Espacio)" });
+  expect(play).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: /Importar audio/ }));
+  expect(await screen.findByText("Toma quena")).toBeInTheDocument();
+  expect(calls.find((c) => c.cmd === "import_audio")?.args).toEqual({ path: "/home/u/Toma quena.wav" });
+  expect(play).toBeEnabled();
+  await user.click(play);
+  expect(await screen.findByRole("button", { name: "Pausa (Espacio)" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Posición")).toHaveTextContent("0:00.500");
+  await user.click(screen.getByRole("button", { name: "Silenciar: Toma quena" }));
+  expect(calls.find((c) => c.cmd === "execute")?.args).toEqual({
+    command: { type: "set_track_mix", id: "t1", mix: { volume_db: 0, pan: 0, mute: true, solo: false } },
+  });
 });

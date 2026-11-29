@@ -134,7 +134,19 @@ export type DomainCommand =
   | { type: "add_contributor"; contributor: Contributor }
   | { type: "remove_contributor"; id: string }
   | { type: "add_rights"; record: RightsRecord }
-  | { type: "remove_rights"; id: string };
+  | { type: "remove_rights"; id: string }
+  | { type: "update_rights"; record: RightsRecord }
+  | { type: "set_track_mix"; id: string; mix: { volume_db: number; pan: number; mute: boolean; solo: boolean } }
+  | { type: "rename_track"; id: string; name: string }
+  | { type: "remove_track"; id: string };
+
+export interface TransportView {
+  available: boolean;
+  playing: boolean;
+  positionSeconds: number;
+  lengthSeconds: number;
+  device: string | null;
+}
 
 export interface AppInfo {
   version: string;
@@ -159,6 +171,12 @@ export const api = {
   listVersions: () => invoke<VersionInfo[]>("list_versions"),
   restoreVersion: (id: string) => invoke<ProjectView>("restore_version", { id }),
   exportCheck: (purpose: ExportPurpose) => invoke<ExportDecision>("export_check", { purpose }),
+  importAudio: (path: string) => invoke<ProjectView>("import_audio", { path }),
+  play: () => invoke<TransportView>("audio_play"),
+  pause: () => invoke<TransportView>("audio_pause"),
+  stop: () => invoke<TransportView>("audio_stop"),
+  seek: (seconds: number) => invoke<TransportView>("audio_seek", { seconds }),
+  transport: () => invoke<TransportView>("audio_transport"),
   recentProjects: () => invoke<RecentProject[]>("recent_projects"),
   forgetRecent: (path: string) => invoke<void>("forget_recent", { path }),
 };

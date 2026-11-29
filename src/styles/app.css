@@ -592,3 +592,92 @@ dialog.modal::backdrop {
 .toast.success {
   border-left-color: var(--state-success);
 }
+
+/* ---------- Transporte y pistas ---------- */
+
+.transport {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2) 2px 2px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-base);
+}
+
+.timecode {
+  min-width: 148px;
+  padding-left: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.volume {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.volume input {
+  width: 88px;
+  accent-color: var(--accent-gold);
+}
+
+.volume span {
+  min-width: 52px;
+  text-align: right;
+  font-family: var(--font-mono);
+}
+
+.toggle {
+  width: 28px;
+  height: 28px;
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.toggle.on {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: var(--text-on-accent);
+}
+
+.toggle.on.warn {
+  background: var(--state-warning);
+  border-color: var(--state-warning);
+}
+
+.list li.track-row {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+.track-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 120px;
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.status-select {
+  height: 28px;
+  max-width: 190px;
+  font-size: var(--text-sm);
+}
+
+.status-select.warn {
+  border-color: var(--state-warning);
+  color: var(--state-warning);
+}

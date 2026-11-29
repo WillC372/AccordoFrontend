@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  FileAudio,
   History as HistoryIcon,
   Layers,
   Music2,
@@ -14,7 +15,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import {
   api,
   newId,
@@ -25,11 +26,13 @@ import {
   type RightsLayer,
   type RightsStatus,
   type Role,
+  type TrackView,
   type VersionInfo,
 } from "../lib/api";
 import { errorMessage, formatDate, t } from "../i18n";
 import { keyOptions, keyValue, METER_DENOMINATORS } from "../lib/music";
 import { useToast } from "../components/Toasts";
+import { Transport } from "../components/Transport";
 
 type Run = (cmd: DomainCommand) => Promise<void>;
 
@@ -85,6 +88,7 @@ export function Workspace({
           {project.dirty ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}
           {project.dirty ? t("workspace.unsaved") : t("workspace.saved")}
         </span>
+        <Transport hasAudio={project.tracks.some((tr) => tr.kind === "audio" && tr.clipCount > 0)} />
         <div className="toolbar">
           <button className="btn icon-btn" title={undoTitle} aria-label={undoTitle} disabled={!project.canUndo} onClick={() => call(api.undo)}>
             <Undo2 size={16} />
@@ -115,7 +119,7 @@ export function Workspace({
 
       <div className="workspace-body">
         <MusicalProperties project={project} run={run} />
-        <Tracks project={project} />
+        <Tracks project={project} run={run} setProject={setProject} />
         <Credits project={project} run={run} />
         <Rights project={project} run={run} />
         <Versions project={project} setProject={setProject} />
@@ -210,12 +214,45 @@ function MusicalProperties({ project, run }: { project: ProjectView; run: Run })
   );
 }
 
-function Tracks({ project }: { project: ProjectView }) {
+function Tracks({ project, run, setProject }: { project: ProjectView; run: Run; setProject: (p: ProjectView) => void }) {
+  const [importing, setImporting] = useState(false);
+  const toast = useToast();
+
+  const importAudio = async () => {
+    const path = await openDialog({
+      multiple: false,
+      title: t("tracks.import"),
+      filters: [{ name: t("tracks.import_filter"), extensions: ["wav", "flac", "mp3", "ogg", "aif", "aiff"] }],
+    });
+    if (typeof path !== "string") return;
+    setImporting(true);
+    try {
+      setProject(await api.importAudio(path));
+      toast("info", t("tracks.imported"));
+    } catch (e) {
+      toast("error", errorMessage(e));
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const setMix = (tr: TrackView, patch: Partial<{ volume_db: number; pan: number; mute: boolean; solo: boolean }>) =>
+    run({
+      type: "set_track_mix",
+      id: tr.id,
+      mix: { volume_db: tr.volumeDb, pan: tr.pan, mute: tr.mute, solo: tr.solo, ...patch },
+    });
+
   return (
     <section className="panel" aria-labelledby="tracks-title">
-      <h2 id="tracks-title">
-        <Layers size={18} /> {t("tracks.title")}
-      </h2>
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+        <h2 id="tracks-title">
+          <Layers size={18} /> {t("tracks.title")}
+        </h2>
+        <button className="btn" onClick={importAudio} disabled={importing}>
+          <FileAudio size={16} /> {importing ? t("tracks.importing") : t("tracks.import")}
+        </button>
+      </div>
       {project.tracks.length === 0 ? (
         <div className="empty">
           <strong>{t("tracks.empty_title")}</strong>
@@ -224,17 +261,86 @@ function Tracks({ project }: { project: ProjectView }) {
       ) : (
         <ul className="list">
           {project.tracks.map((tr) => (
-            <li key={tr.id}>
+            <li key={tr.id} className="track-row">
               <span className="track-swatch" style={{ background: `var(--track-${tr.color % 8})` }} aria-hidden />
-              <span className="grow">{tr.name}</span>
-              <span className="small muted">
-                {tr.kind === "instrument" ? t("tracks.notes", { count: tr.noteCount }) : t("tracks.clips", { count: tr.clipCount })}
+              <span className="grow track-name">
+                <span className="ellipsis" title={tr.name}>
+                  {tr.name}
+                </span>
+                <span className="small muted">
+                  {tr.kind === "instrument"
+                    ? tr.noteCount === 1
+                      ? t("tracks.notes_one")
+                      : t("tracks.notes", { count: tr.noteCount })
+                    : tr.clipCount === 1
+                      ? t("tracks.clips_one")
+                      : t("tracks.clips", { count: tr.clipCount })}
+                </span>
+              </span>
+              <span className="track-controls">
+                {tr.kind === "audio" && (
+                  <>
+                    <VolumeSlider track={tr} onCommit={(db) => setMix(tr, { volume_db: db })} />
+                    <button
+                      className={`btn icon-btn toggle ${tr.mute ? "on warn" : ""}`}
+                      aria-pressed={tr.mute}
+                      title={t("tracks.mute")}
+                      aria-label={`${t("tracks.mute")}: ${tr.name}`}
+                      onClick={() => setMix(tr, { mute: !tr.mute })}
+                    >
+                      M
+                    </button>
+                    <button
+                      className={`btn icon-btn toggle ${tr.solo ? "on" : ""}`}
+                      aria-pressed={tr.solo}
+                      title={t("tracks.solo")}
+                      aria-label={`${t("tracks.solo")}: ${tr.name}`}
+                      onClick={() => setMix(tr, { solo: !tr.solo })}
+                    >
+                      S
+                    </button>
+                  </>
+                )}
+                <button
+                  className="btn btn-ghost icon-btn"
+                  title={t("tracks.remove")}
+                  aria-label={`${t("tracks.remove")}: ${tr.name}`}
+                  onClick={() => run({ type: "remove_track", id: tr.id })}
+                >
+                  <Trash2 size={14} />
+                </button>
               </span>
             </li>
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+/** Deslizador de volumen: muestra el valor al arrastrar y confirma un solo comando al soltar. */
+function VolumeSlider({ track, onCommit }: { track: TrackView; onCommit: (db: number) => void }) {
+  const [value, setValue] = useState(track.volumeDb);
+  useEffect(() => setValue(track.volumeDb), [track.volumeDb]);
+  const commit = () => {
+    if (value !== track.volumeDb) onCommit(value);
+  };
+  return (
+    <label className="volume">
+      <input
+        type="range"
+        min={-60}
+        max={6}
+        step={0.5}
+        value={value}
+        aria-label={t("tracks.volume", { name: track.name })}
+        onChange={(e) => setValue(Number(e.target.value))}
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+      />
+      <span className="small muted">{t("tracks.db", { value: value.toFixed(1) })}</span>
+    </label>
   );
 }
 
@@ -367,12 +473,33 @@ function Rights({ project, run }: { project: ProjectView; run: Run }) {
             <li key={r.id}>
               <span className="grow">
                 {t(`layer.${r.layer}`)}
+                {r.subject.kind === "asset" && r.source && (
+                  <span className="small muted"> · {t("rights.subject_asset", { name: r.source })}</span>
+                )}
                 {r.attribution && <span className="small muted"> · {r.attribution}</span>}
               </span>
-              <span className="badge info">
-                {t(`status.${r.status.kind}`)}
-                {r.status.kind === "open_license" && ` ${r.status.spdx}`}
-              </span>
+              {r.status.kind === "open_license" || r.status.kind === "ai_generated" ? (
+                <span className="badge info">
+                  {t(`status.${r.status.kind}`)}
+                  {r.status.kind === "open_license" && ` ${r.status.spdx}`}
+                </span>
+              ) : (
+                <select
+                  className={`select status-select ${r.status.kind === "unknown" ? "warn" : ""}`}
+                  value={r.status.kind}
+                  aria-label={t("rights.change_status", { name: t(`layer.${r.layer}`) })}
+                  onChange={(e) => {
+                    const kind = e.target.value as "original" | "public_domain" | "protected" | "unknown";
+                    run({ type: "update_rights", record: { ...r, status: statusFrom(kind, "") } });
+                  }}
+                >
+                  {(["original", "public_domain", "protected", "unknown"] as const).map((k) => (
+                    <option key={k} value={k}>
+                      {t(`status.${k}`)}
+                    </option>
+                  ))}
+                </select>
+              )}
               <button
                 className="btn btn-ghost icon-btn"
                 aria-label={`${t("common.remove")}: ${t(`layer.${r.layer}`)}`}
