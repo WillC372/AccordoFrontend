@@ -32,20 +32,28 @@ import {
 import { errorMessage, formatDate, t } from "../i18n";
 import { keyOptions, keyValue, METER_DENOMINATORS } from "../lib/music";
 import { useToast } from "../components/Toasts";
-import { Transport } from "../components/Transport";
+import { Transport, useTransport } from "../components/Transport";
+import { AudioEditor } from "./AudioEditor";
 
 type Run = (cmd: DomainCommand) => Promise<void>;
+
+export type WorkspaceView = "overview" | "audio";
 
 export function Workspace({
   project,
   setProject,
   onClose,
+  view = "overview",
 }: {
   project: ProjectView;
   setProject: (p: ProjectView) => void;
   onClose: () => void;
+  view?: WorkspaceView;
 }) {
   const toast = useToast();
+  const { refresh: refreshTransport } = useTransport();
+  // La duración y el estado del transporte dependen del contenido del proyecto.
+  useEffect(() => refreshTransport(), [project, refreshTransport]);
   const run: Run = async (cmd) => {
     try {
       setProject(await api.execute(cmd));
@@ -117,13 +125,17 @@ export function Workspace({
         </div>
       )}
 
-      <div className="workspace-body">
-        <MusicalProperties project={project} run={run} />
-        <Tracks project={project} run={run} setProject={setProject} />
-        <Credits project={project} run={run} />
-        <Rights project={project} run={run} />
-        <Versions project={project} setProject={setProject} />
-      </div>
+      {view === "audio" ? (
+        <AudioEditor project={project} run={run} />
+      ) : (
+        <div className="workspace-body">
+          <MusicalProperties project={project} run={run} />
+          <Tracks project={project} run={run} setProject={setProject} />
+          <Credits project={project} run={run} />
+          <Rights project={project} run={run} />
+          <Versions project={project} setProject={setProject} />
+        </div>
+      )}
     </>
   );
 }

@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { FolderKanban, Home } from "lucide-react";
+import { AudioWaveform, FolderKanban, Home } from "lucide-react";
 import { api, type ProjectView } from "./lib/api";
 import { errorMessage, formatDate, t } from "./i18n";
 import { AccordoSymbol } from "./components/Logo";
 import { Modal } from "./components/Modal";
 import { useToast } from "./components/Toasts";
+import { TransportProvider } from "./components/Transport";
 import { Welcome } from "./screens/Welcome";
 import { Workspace } from "./screens/Workspace";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
-type Screen = "home" | "project";
+type Screen = "home" | "project" | "audio";
 
 export function App() {
   const [project, setProject] = useState<ProjectView | null>(null);
@@ -97,6 +98,7 @@ export function App() {
   }, [project, openPath, toast]);
 
   return (
+    <TransportProvider>
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
@@ -117,13 +119,27 @@ export function App() {
               <FolderKanban size={16} /> {t("nav.project")}
             </button>
           )}
+          {project && (
+            <button
+              className="nav-item"
+              aria-current={screen === "audio" ? "page" : undefined}
+              onClick={() => setScreen("audio")}
+            >
+              <AudioWaveform size={16} /> {t("nav.audio")}
+            </button>
+          )}
         </nav>
         <div className="sidebar-footer">ACCORDO {version && `v${version}`}</div>
       </aside>
 
       <main className="main">
-        {screen === "project" && project ? (
-          <Workspace project={project} setProject={setProject} onClose={closeProject} />
+        {screen !== "home" && project ? (
+          <Workspace
+            project={project}
+            setProject={setProject}
+            onClose={closeProject}
+            view={screen === "audio" ? "audio" : "overview"}
+          />
         ) : (
           <Welcome
             onOpenPath={openPath}
@@ -162,5 +178,6 @@ export function App() {
         </div>
       </Modal>
     </div>
+    </TransportProvider>
   );
 }

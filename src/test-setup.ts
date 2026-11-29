@@ -8,3 +8,18 @@ Object.defineProperty(window, "crypto", {
     randomUUID,
   },
 });
+
+// jsdom no dibuja en canvas: la forma de onda se omite en las pruebas.
+HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext;
+
+// jsdom no implementa PointerEvent: sin esto, clientX llega indefinido.
+if (!("PointerEvent" in window)) {
+  class PointerEventPolyfill extends MouseEvent {
+    pointerId: number;
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init);
+      this.pointerId = init.pointerId ?? 0;
+    }
+  }
+  Object.defineProperty(window, "PointerEvent", { value: PointerEventPolyfill });
+}

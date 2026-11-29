@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pause, Play, Square } from "lucide-react";
 import { api, type TransportView } from "../lib/api";
 import { errorMessage, t } from "../i18n";
@@ -13,8 +13,28 @@ export function formatTime(seconds: number): string {
 
 const IDLE: TransportView = { available: false, playing: false, positionSeconds: 0, lengthSeconds: 0, device: null };
 
-/** Barra de transporte. Consulta la posición al motor mientras reproduce. */
-export function Transport({ hasAudio }: { hasAudio: boolean }) {
+interface TransportApi {
+  state: TransportView;
+  toggle: () => void;
+  stop: () => void;
+  seek: (seconds: number) => void;
+  refresh: () => void;
+}
+
+const TransportContext = createContext<TransportApi>({
+  state: IDLE,
+  toggle: () => {},
+  stop: () => {},
+  seek: () => {},
+  refresh: () => {},
+});
+
+export function useTransport() {
+  return useContext(TransportContext);
+}
+
+/** Estado del transporte compartido por la cabecera y el editor de audio. */
+export function TransportProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<TransportView>(IDLE);
   const toast = useToast();
   const timer = useRef<number | null>(null);
@@ -22,7 +42,8 @@ export function Transport({ hasAudio }: { hasAudio: boolean }) {
   const apply = useCallback(
     async (fn: () => Promise<TransportView>) => {
       try {
-        setState(await fn());
+        const st = await fn();
+        if (st) setState(st);
       } catch (e) {
         toast("error", errorMessage(e));
       }
@@ -30,21 +51,40 @@ export function Transport({ hasAudio }: { hasAudio: boolean }) {
     [toast],
   );
 
-  useEffect(() => {
-    api.transport().then((st) => st && setState(st)).catch(() => {});
+  const refresh = useCallback(() => {
+    api
+      .transport()
+      .then((st) => st && setState(st))
+      .catch(() => {});
   }, []);
+
+  useEffect(refresh, [refresh]);
 
   useEffect(() => {
     if (!state.playing) return;
-    timer.current = window.setInterval(() => {
-      api.transport().then((st) => st && setState(st)).catch(() => {});
-    }, 80);
+    timer.current = window.setInterval(refresh, 50);
     return () => {
       if (timer.current !== null) window.clearInterval(timer.current);
     };
-  }, [state.playing]);
+  }, [state.playing, refresh]);
 
-  const toggle = useCallback(() => apply(state.playing ? api.pause : api.play), [apply, state.playing]);
+  const value = useMemo<TransportApi>(
+    () => ({
+      state,
+      toggle: () => apply(state.playing ? api.pause : api.play),
+      stop: () => apply(api.stop),
+      seek: (seconds: number) => apply(() => api.seek(seconds)),
+      refresh,
+    }),
+    [state, apply, refresh],
+  );
+
+  return <TransportContext.Provider value={value}>{children}</TransportContext.Provider>;
+}
+
+/** Botones y código de tiempo. Barra espaciadora: reproducir/pausa. */
+export function Transport({ hasAudio }: { hasAudio: boolean }) {
+  const { state, toggle, stop } = useTransport();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -71,7 +111,7 @@ export function Transport({ hasAudio }: { hasAudio: boolean }) {
       <button
         className="btn icon-btn"
         disabled={!hasAudio || !state.available}
-        onClick={() => apply(api.stop)}
+        onClick={stop}
         title={t("transport.stop")}
         aria-label={t("transport.stop")}
       >

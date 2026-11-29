@@ -30,6 +30,7 @@ function baseProject(): ProjectView {
     contributors: [],
     rights: [],
     missingMedia: [],
+    sampleRate: 48000,
   };
 }
 
@@ -156,7 +157,7 @@ test("importar audio llama al núcleo y la barra de transporte se habilita", asy
           dirty: true,
           canUndo: true,
           tracks: [
-            { id: "t1", name: "Toma quena", kind: "audio", color: 0, volumeDb: 0, pan: 0, mute: false, solo: false, instrumentId: null, noteCount: 0, clipCount: 1 },
+            { id: "t1", name: "Toma quena", kind: "audio", color: 0, volumeDb: 0, pan: 0, mute: false, solo: false, instrumentId: null, noteCount: 0, clipCount: 1, clips: [] },
           ],
         };
         return project;

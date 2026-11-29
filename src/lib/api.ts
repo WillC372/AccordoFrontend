@@ -62,6 +62,25 @@ export interface TrackView {
   instrumentId: string | null;
   noteCount: number;
   clipCount: number;
+  clips: ClipView[];
+}
+
+/** Clip de audio; posiciones en muestras a la frecuencia del proyecto. */
+export interface ClipView {
+  id: string;
+  assetId: string;
+  startFrame: number;
+  sourceOffsetFrame: number;
+  lengthFrames: number;
+  gainDb: number;
+}
+
+/** Picos de forma de onda (−127..127) a la frecuencia original del medio. */
+export interface PeaksView {
+  sampleRate: number;
+  framesPerPeak: number;
+  min: number[];
+  max: number[];
 }
 
 export interface ProjectView {
@@ -85,6 +104,7 @@ export interface ProjectView {
   contributors: Contributor[];
   rights: RightsRecord[];
   missingMedia: string[];
+  sampleRate: number;
 }
 
 export interface OpenResult {
@@ -138,7 +158,29 @@ export type DomainCommand =
   | { type: "update_rights"; record: RightsRecord }
   | { type: "set_track_mix"; id: string; mix: { volume_db: number; pan: number; mute: boolean; solo: boolean } }
   | { type: "rename_track"; id: string; name: string }
-  | { type: "remove_track"; id: string };
+  | { type: "remove_track"; id: string }
+  | { type: "replace_clips"; label: string; track: string; remove: string[]; add: ClipPayload[] };
+
+/** Forma serializada de un clip en los comandos (snake_case como en Rust). */
+export interface ClipPayload {
+  id: string;
+  asset_id: string;
+  start_frame: number;
+  source_offset_frame: number;
+  length_frames: number;
+  gain_db: number;
+}
+
+export function clipPayload(c: ClipView): ClipPayload {
+  return {
+    id: c.id,
+    asset_id: c.assetId,
+    start_frame: c.startFrame,
+    source_offset_frame: c.sourceOffsetFrame,
+    length_frames: c.lengthFrames,
+    gain_db: c.gainDb,
+  };
+}
 
 export interface TransportView {
   available: boolean;
@@ -177,6 +219,7 @@ export const api = {
   stop: () => invoke<TransportView>("audio_stop"),
   seek: (seconds: number) => invoke<TransportView>("audio_seek", { seconds }),
   transport: () => invoke<TransportView>("audio_transport"),
+  assetPeaks: (assetId: string) => invoke<PeaksView>("asset_peaks", { assetId }),
   recentProjects: () => invoke<RecentProject[]>("recent_projects"),
   forgetRecent: (path: string) => invoke<void>("forget_recent", { path }),
 };
