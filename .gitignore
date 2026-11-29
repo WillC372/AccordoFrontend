@@ -1,8 +1,5 @@
-/target
 node_modules/
 dist/
-*.accordo/
 .DS_Store
 .env
 .env.*
-apps/desktop/src-tauri/gen/

@@ -1,6 +1,6 @@
 // Pruebas de interfaz. El núcleo Rust se SIMULA con mockIPC: aquí se verifica
 // el comportamiento de la UI y el contrato de llamadas, no la persistencia
-// (que se prueba en Rust: crates/accordo-store y src-tauri/src/session.rs).
+// (que se prueba en Rust en AccordoBackend: crates/accordo-store y desktop/src/session.rs).
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";

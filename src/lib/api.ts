@@ -1,4 +1,4 @@
-// Contrato IPC con el núcleo Rust (apps/desktop/src-tauri/src/lib.rs).
+// Contrato IPC con el núcleo Rust: AccordoBackend/desktop/src/lib.rs.
 // Los tipos reflejan la serialización serde del backend.
 import { invoke } from "@tauri-apps/api/core";
 
@@ -124,7 +124,7 @@ export function isApiError(e: unknown): e is ApiError {
   return typeof e === "object" && e !== null && "code" in e && "message" in e;
 }
 
-/** Comandos del dominio (ver crates/accordo-domain/src/command.rs). */
+/** Comandos del dominio (ver AccordoBackend/crates/accordo-domain/src/command.rs). */
 export type DomainCommand =
   | { type: "set_title"; title: string }
   | { type: "set_description"; description: string }
