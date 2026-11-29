@@ -199,3 +199,29 @@ test("transcribir el clip seleccionado a una pista de partitura", async () => {
   });
   expect(await screen.findByText(/12 notas transcritas/)).toBeInTheDocument();
 });
+
+test("separar voz y acompañamiento del clip seleccionado", async () => {
+  const user = userEvent.setup();
+  const calls: { cmd: string; args: unknown }[] = [];
+  mockIPC((cmd, args) => {
+    calls.push({ cmd, args });
+    if (cmd === "audio_transport") return { available: true, playing: false, positionSeconds: 0, lengthSeconds: 3, device: null };
+    if (cmd === "asset_peaks") return { sampleRate: SR, framesPerPeak: 256, min: [-60], max: [60] };
+    if (cmd === "separate_clip") return project();
+    return null;
+  });
+  const setProject = vi.fn();
+  render(
+    <ToastProvider>
+      <TransportProvider>
+        <AudioEditor project={project()} run={vi.fn(async () => {})} setProject={setProject} />
+      </TransportProvider>
+    </ToastProvider>,
+  );
+  await user.click(await screen.findByRole("button", { name: /Clip de Quena/ }));
+  await user.click(screen.getByRole("button", { name: /Separar voz/ }));
+  await user.click(await screen.findByRole("button", { name: "Separar" }));
+  await waitFor(() => expect(setProject).toHaveBeenCalled());
+  expect(calls.find((c) => c.cmd === "separate_clip")?.args).toEqual({ trackId: "t1", clipId: "c1" });
+  expect(await screen.findByText(/separados en dos pistas nuevas/)).toBeInTheDocument();
+});

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Gauge, Music4, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
+import { Copy, Gauge, Mic2, Music4, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import {
   api,
   clipPayload,
@@ -123,6 +123,7 @@ export function AudioEditor({
 }) {
   const [processing, setProcessing] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
+  const [separating, setSeparating] = useState(false);
   const { state: transport, seek } = useTransport();
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const [selected, setSelected] = useState<Selection | null>(null);
@@ -287,6 +288,9 @@ export function AudioEditor({
         <button className="btn" disabled={!current || !setProject} onClick={() => setProcessing(true)}>
           <Gauge size={16} /> {t("audio.tempo_pitch")}
         </button>
+        <button className="btn" disabled={!current || !setProject} onClick={() => setSeparating(true)}>
+          <Mic2 size={16} /> {t("separate.button")}
+        </button>
         <button className="btn" disabled={!current || !setProject} onClick={() => setTranscribing(true)}>
           <Music4 size={16} /> {t("transcribe.button")}
         </button>
@@ -358,6 +362,16 @@ export function AudioEditor({
           <div className="playhead" style={{ left: LABEL_WIDTH + transport.positionSeconds * pps }} aria-hidden />
         </div>
       </div>
+      {current && setProject && (
+        <SeparateDialog
+          open={separating}
+          onClose={() => setSeparating(false)}
+          onRun={async () => {
+            setProject(await api.separateClip(current.track.id, current.clip.id));
+            setSeparating(false);
+          }}
+        />
+      )}
       {current && setProject && (
         <TranscribeDialog
           open={transcribing}
@@ -438,6 +452,37 @@ function ClipBox({
     >
       <Waveform clip={clip} peaks={peaks} pps={pps} sampleRate={sampleRate} color={track.color} width={width} />
     </div>
+  );
+}
+
+/** Separación de un clip en voz y acompañamiento (Spleeter, local). */
+function SeparateDialog({ open, onClose, onRun }: { open: boolean; onClose: () => void; onRun: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const run = async () => {
+    setBusy(true);
+    try {
+      await onRun();
+      toast("success", t("separate.done"));
+    } catch (e) {
+      toast("error", errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal open={open} title={t("separate.title")} onClose={busy ? () => {} : onClose}>
+      <p>{t("separate.body")}</p>
+      <p className="small muted">{t("separate.note")}</p>
+      <div className="modal-actions">
+        <button className="btn" disabled={busy} onClick={onClose}>
+          {t("common.cancel")}
+        </button>
+        <button className="btn btn-primary" disabled={busy} onClick={run}>
+          {busy ? t("separate.running") : t("separate.run")}
+        </button>
+      </div>
+    </Modal>
   );
 }
 

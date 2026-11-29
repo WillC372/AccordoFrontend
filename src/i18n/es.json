@@ -377,5 +377,13 @@
   "transcribe.running": "Transcribiendo…",
   "transcribe.done": "{count} notas transcritas en una pista nueva. Revísalas en Partitura.",
   "transcribe.none": "No se detectaron notas en este clip.",
-  "cmd.transcribe": "transcribir audio"
+  "cmd.transcribe": "transcribir audio",
+  "separate.button": "Separar voz…",
+  "separate.title": "Separar voz y acompañamiento",
+  "separate.body": "Se crearán dos pistas nuevas, «Voz» y «Acompañamiento», alineadas con el clip. La pista original se silencia (no se borra) y los derechos de la grabación se copian a las pistas nuevas.",
+  "separate.note": "Usa el modelo Spleeter de Deezer (MIT) en tu equipo, sin conexión. Separa solo en dos partes; quedan restos de una fuente en la otra, y por encima de unos 11 kHz ambas pistas pierden contenido. Tarda aproximadamente una décima parte de la duración del clip.",
+  "separate.run": "Separar",
+  "separate.running": "Separando…",
+  "separate.done": "Voz y acompañamiento separados en dos pistas nuevas.",
+  "cmd.separate": "separar voz y acompañamiento"
 }
