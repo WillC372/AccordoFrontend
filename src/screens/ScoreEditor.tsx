@@ -13,6 +13,9 @@ import {
   type StepName,
   type Articulation,
   type Dynamic,
+  type AccompanimentStyle,
+  type ChordChoice,
+  type HarmonyView,
 } from "../lib/api";
 import { errorMessage, t } from "../i18n";
 import { inverse, midi, nameEs, nearestPitch, stepBy, transpose } from "../lib/pitch";
@@ -39,6 +42,138 @@ const ARTICULATIONS: [Articulation, string][] = [
   ["fermata", "𝄐"],
 ];
 const DYNAMICS: Dynamic[] = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff", "sfz"];
+
+const STEP_ES: Record<string, string> = { C: "Do", D: "Re", E: "Mi", F: "Fa", G: "Sol", A: "La", B: "Si" };
+const ALTER: Record<number, string> = { [-2]: "𝄫", [-1]: "♭", 0: "", 1: "♯", 2: "𝄪" };
+
+/** «Do», «Re m», «Si°»: nombre del acorde en español. */
+export function chordName(c: ChordChoice): string {
+  const root = `${STEP_ES[c.root.step]}${ALTER[c.root.alter] ?? ""}`;
+  return root + (c.quality === "minor" ? " m" : c.quality === "diminished" ? "°" : "");
+}
+
+/** Armonización sugerida y creación de una pista de acompañamiento. */
+function HarmonyDialog({
+  trackId,
+  onClose,
+  onApply,
+}: {
+  trackId: string;
+  onClose: () => void;
+  onApply: (chords: { start: number; end: number; degree: number }[], instrumentId: string, style: AccompanimentStyle) => Promise<void>;
+}) {
+  const [perBar, setPerBar] = useState(1);
+  const [view, setView] = useState<HarmonyView | null>(null);
+  const [degrees, setDegrees] = useState<number[]>([]);
+  const [catalog, setCatalog] = useState<InstrumentView[] | null>(null);
+  const [instrument, setInstrument] = useState("keys.piano");
+  const [style, setStyle] = useState<AccompanimentStyle>("bass_chord");
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  useEffect(() => {
+    api.instrumentCatalog().then(setCatalog).catch(() => setCatalog([]));
+  }, []);
+  useEffect(() => {
+    let live = true;
+    api
+      .suggestChords(trackId, perBar)
+      .then((v) => {
+        if (!live) return;
+        setView(v);
+        setDegrees(v.chords.map((c) => c.degree));
+      })
+      .catch((e) => toast("error", errorMessage(e)));
+    return () => {
+      live = false;
+    };
+  }, [trackId, perBar, toast]);
+  const apply = async () => {
+    if (!view) return;
+    setBusy(true);
+    try {
+      await onApply(
+        view.chords.map((c, i) => ({ start: c.start, end: c.end, degree: degrees[i] })),
+        instrument,
+        style,
+      );
+    } catch (e) {
+      toast("error", errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal open title={t("harmony.title")} onClose={busy ? () => {} : onClose}>
+      <div className="row">
+        <label className="field">
+          <span>{t("harmony.per_bar")}</span>
+          <select className="select" value={perBar} onChange={(e) => setPerBar(Number(e.target.value))}>
+            <option value={1}>{t("harmony.one_per_bar")}</option>
+            <option value={2}>{t("harmony.two_per_bar")}</option>
+          </select>
+        </label>
+        <label className="field">
+          <span>{t("harmony.style")}</span>
+          <select className="select" value={style} onChange={(e) => setStyle(e.target.value as AccompanimentStyle)}>
+            <option value="bass_chord">{t("harmony.style_bass_chord")}</option>
+            <option value="sustained">{t("harmony.style_sustained")}</option>
+            <option value="arpeggio">{t("harmony.style_arpeggio")}</option>
+          </select>
+        </label>
+        <label className="field">
+          <span>{t("harmony.instrument")}</span>
+          <select className="select" value={instrument} onChange={(e) => setInstrument(e.target.value)}>
+            {FAMILIES.map((f) => (
+              <optgroup key={f} label={t(`family.${f}`)}>
+                {(catalog ?? [])
+                  .filter((i) => i.family === f)
+                  .map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {i.name}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+            {!catalog && <option value="keys.piano">{t("common.loading")}</option>}
+          </select>
+        </label>
+      </div>
+      {!view ? (
+        <p className="muted">{t("common.loading")}</p>
+      ) : (
+        <ol className="chord-list" aria-label={t("harmony.chords")}>
+          {view.chords.map((c, i) => (
+            <li key={c.start}>
+              <label>
+                <span className="small muted">{t("harmony.segment", { n: i + 1 })}</span>
+                <select
+                  className="select"
+                  value={degrees[i]}
+                  onChange={(e) => setDegrees((d) => d.map((x, j) => (j === i ? Number(e.target.value) : x)))}
+                >
+                  {view.options[i].map((o) => (
+                    <option key={o.degree} value={o.degree}>
+                      {chordName(o)} ({o.roman})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="small muted">{t("harmony.note")}</p>
+      <div className="modal-actions">
+        <button className="btn" disabled={busy} onClick={onClose}>
+          {t("common.cancel")}
+        </button>
+        <button className="btn btn-primary" disabled={busy || !view || view.chords.length === 0} onClick={apply}>
+          {t("harmony.apply")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
 
 /** Escritura de letra: Enter guarda y pasa a la nota siguiente; Esc cierra. */
 function LyricDialog({
@@ -271,6 +406,7 @@ export function ScoreEditor({
   };
 
   const [lyricOpen, setLyricOpen] = useState(false);
+  const [harmonizing, setHarmonizing] = useState(false);
   /** Nota inicial de una ligadura de expresión a la espera de su nota final. */
   const [slurFrom, setSlurFrom] = useState<string | null>(null);
 
@@ -307,7 +443,7 @@ export function ScoreEditor({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
-      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || adding || changing || target || lyricOpen || !score) return;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || adding || changing || target || lyricOpen || harmonizing || !score) return;
       const key = e.key;
       const letter = key.toUpperCase();
       if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[A-G]$/.test(letter) && key.length === 1) {
@@ -349,7 +485,7 @@ export function ScoreEditor({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [score, adding, changing, target, lyricOpen, slurFrom, insert, cursor, step, selectedNote, changePitch, selectNeighbour, trackId, run]);
+  }, [score, adding, changing, target, lyricOpen, harmonizing, slurFrom, insert, cursor, step, selectedNote, changePitch, selectNeighbour, trackId, run]);
 
   const onScoreClick = (e: React.MouseEvent) => {
     const root = container.current;
@@ -436,6 +572,9 @@ export function ScoreEditor({
         <button className="btn" onClick={() => setChanging(true)} disabled={!score}>
           {t("score.change_instrument")}
         </button>
+        <button className="btn" onClick={() => setHarmonizing(true)} disabled={!score || notes.length === 0}>
+          {t("harmony.button")}
+        </button>
         <span className="toolbar-sep" aria-hidden />
         <div className="duration-group" role="radiogroup" aria-label={t("score.duration")}>
           {DURATIONS.map((d) => (
@@ -515,7 +654,7 @@ export function ScoreEditor({
             </select>
           </label>
           <button
-            className={`btn toggle ${selectedNote?.slur_to || slurFrom ? "on" : ""}`}
+            className={`btn toggle wide ${selectedNote?.slur_to || slurFrom ? "on" : ""}`}
             aria-pressed={!!(selectedNote?.slur_to || slurFrom)}
             disabled={!selectedNote}
             onClick={toggleSlur}
@@ -574,6 +713,17 @@ export function ScoreEditor({
           setTarget(inst);
         }}
       />
+      {trackId && harmonizing && (
+        <HarmonyDialog
+          trackId={trackId}
+          onClose={() => setHarmonizing(false)}
+          onApply={async (chords, instrumentId, style) => {
+            setProject(await api.applyAccompaniment(trackId, chords, instrumentId, style));
+            setHarmonizing(false);
+            toast("success", t("harmony.done"));
+          }}
+        />
+      )}
       {score && trackId && (
         <ChangeInstrumentDialog
           target={target}

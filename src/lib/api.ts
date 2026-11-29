@@ -279,6 +279,24 @@ export interface Interval {
 
 export type Family = "keyboards" | "strings" | "woodwinds" | "brass" | "percussion" | "voice" | "andean";
 
+export type ChordQuality = "major" | "minor" | "diminished";
+
+export interface ChordChoice {
+  start: number;
+  end: number;
+  degree: number;
+  root: SpelledPitch;
+  quality: ChordQuality;
+  roman: string;
+}
+
+export interface HarmonyView {
+  chords: ChordChoice[];
+  options: ChordChoice[][];
+}
+
+export type AccompanimentStyle = "sustained" | "bass_chord" | "arpeggio";
+
 export interface TranscriptionResult {
   project: ProjectView;
   trackId: string | null;
@@ -364,6 +382,13 @@ export const api = {
   recordingStatus: () => invoke<RecordingView>("recording_status"),
   stopRecording: () => invoke<ProjectView>("stop_recording"),
   cancelRecording: () => invoke<void>("cancel_recording"),
+  suggestChords: (trackId: string, perBar: number) => invoke<HarmonyView>("suggest_chords", { trackId, perBar }),
+  applyAccompaniment: (
+    trackId: string,
+    chords: { start: number; end: number; degree: number }[],
+    instrumentId: string,
+    style: AccompanimentStyle,
+  ) => invoke<ProjectView>("apply_accompaniment", { trackId, chords, instrumentId, style }),
   separateClip: (trackId: string, clipId: string) => invoke<ProjectView>("separate_clip", { trackId, clipId }),
   transcribeClip: (trackId: string, clipId: string, instrumentId: string, ignoreWeak: boolean, instrumentRange: boolean) =>
     invoke<TranscriptionResult>("transcribe_clip", { trackId, clipId, instrumentId, ignoreWeak, instrumentRange }),

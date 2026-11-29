@@ -55,6 +55,18 @@ function setup(notes: NoteEvent[] = [NOTE], kind: "instrument" | "none" = "instr
         { id: "andean.quena", name: "Quena", family: "andean", low: 67, high: 98, notes: "Afinada en Sol", staves: 1, transposing: false, needsValidation: true },
         { id: "strings.violin", name: "Violín", family: "strings", low: 55, high: 105, notes: "", staves: 1, transposing: false, needsValidation: false },
       ];
+    if (cmd === "suggest_chords") {
+      const mk = (start: number, degree: number, step: string, quality: string, roman: string) => ({
+        start, end: start + 3840, degree, root: { step, alter: 0, octave: 3 }, quality, roman,
+      });
+      const options = (start: number) => [
+        mk(start, 0, "C", "major", "I"), mk(start, 1, "D", "minor", "ii"), mk(start, 2, "E", "minor", "iii"),
+        mk(start, 3, "F", "major", "IV"), mk(start, 4, "G", "major", "V"), mk(start, 5, "A", "minor", "vi"),
+        mk(start, 6, "B", "diminished", "vii°"),
+      ];
+      return { chords: [options(0)[0], options(3840)[4]], options: [options(0), options(3840)] };
+    }
+    if (cmd === "apply_accompaniment") return project();
     if (cmd === "add_instrument_track") return { ...project(), tracks: [...project().tracks, { ...project().tracks[0], id: "t2", name: "Quena", instrumentId: (args as { instrumentId: string }).instrumentId }] };
     return null;
   });
@@ -228,4 +240,41 @@ test("quitar una ligadura de expresión existente", async () => {
   await user.click(await screen.findByText("nota"));
   await user.click(screen.getByRole("button", { name: /Quitar ligadura/ }));
   expect(sent.at(-1)).toMatchObject({ type: "replace_note", note: { id: NOTE.id, slur_to: null } });
+});
+
+test("armonizar: muestra los acordes sugeridos, permite cambiarlos y crea el acompañamiento", async () => {
+  const user = userEvent.setup();
+  const calls: { cmd: string; args: unknown }[] = [];
+  setup();
+  // Se envuelve el mock para registrar los argumentos.
+  const base = (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__;
+  const original = base.invoke;
+  base.invoke = (c, a) => {
+    calls.push({ cmd: c, args: a });
+    return original(c, a);
+  };
+  await screen.findByText("nota");
+  await user.click(screen.getByRole("button", { name: "Armonizar…" }));
+  const list = await screen.findByRole("list", { name: "Acordes sugeridos" });
+  const selects = within(list).getAllByRole("combobox");
+  expect(selects).toHaveLength(2);
+  expect((selects[0] as HTMLSelectElement).selectedOptions[0].textContent).toBe("Do (I)");
+  expect((selects[1] as HTMLSelectElement).selectedOptions[0].textContent).toBe("Sol (V)");
+  expect(within(list).getAllByRole("option", { name: "Si° (vii°)" })).toHaveLength(2);
+  await user.selectOptions(selects[1], "1");
+  await user.selectOptions(screen.getByLabelText("Acompañamiento"), "arpeggio");
+  await waitFor(() => expect(screen.getByRole("option", { name: "Quena" })).toBeInTheDocument());
+  await user.selectOptions(screen.getByLabelText("Instrumento"), "andean.quena");
+  await user.click(screen.getByRole("button", { name: "Crear acompañamiento" }));
+  await waitFor(() => expect(calls.some((c) => c.cmd === "apply_accompaniment")).toBe(true));
+  expect(calls.find((c) => c.cmd === "apply_accompaniment")?.args).toMatchObject({
+    trackId: "t1",
+    chords: [
+      { start: 0, end: 3840, degree: 0 },
+      { start: 3840, end: 7680, degree: 1 },
+    ],
+    instrumentId: "andean.quena",
+    style: "arpeggio",
+  });
+  expect(await screen.findByText(/Acompañamiento creado/)).toBeInTheDocument();
 });

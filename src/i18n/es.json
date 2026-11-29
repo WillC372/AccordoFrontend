@@ -399,5 +399,21 @@
   "marks.slur": "Ligadura de expresión (S)",
   "marks.slur_remove": "Quitar ligadura (S)",
   "marks.slur_pick": "Haz clic en la nota donde termina la ligadura (Esc cancela).",
-  "marks.slur_invalid": "La ligadura debe terminar en una nota posterior de la misma parte."
+  "marks.slur_invalid": "La ligadura debe terminar en una nota posterior de la misma parte.",
+  "harmony.button": "Armonizar…",
+  "harmony.title": "Armonizar y crear acompañamiento",
+  "harmony.per_bar": "Acordes",
+  "harmony.one_per_bar": "Uno por compás",
+  "harmony.two_per_bar": "Dos por compás",
+  "harmony.style": "Acompañamiento",
+  "harmony.style_bass_chord": "Bajo y acorde",
+  "harmony.style_sustained": "Acordes sostenidos",
+  "harmony.style_arpeggio": "Arpegio en corcheas",
+  "harmony.instrument": "Instrumento",
+  "harmony.chords": "Acordes sugeridos",
+  "harmony.segment": "Segmento {n}",
+  "harmony.note": "Sugerencia algorítmica (no IA): se eligen tríadas de la tonalidad que encajan con las notas de la melodía y siguen progresiones habituales (V→I, ii→V…), terminando en la tónica. No propone séptimas, dominantes secundarias ni estilos regionales: cambia los acordes que no te convenzan. El acompañamiento va a una pista nueva.",
+  "harmony.apply": "Crear acompañamiento",
+  "harmony.done": "Acompañamiento creado en una pista nueva.",
+  "cmd.accompaniment": "crear acompañamiento"
 }
