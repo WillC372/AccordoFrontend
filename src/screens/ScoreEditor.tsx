@@ -1,0 +1,463 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, Music, Plus } from "lucide-react";
+import {
+  api,
+  newId,
+  type DomainCommand,
+  type Family,
+  type InstrumentView,
+  type NoteEvent,
+  type ProjectView,
+  type ScoreView,
+  type SpelledPitch,
+  type StepName,
+} from "../lib/api";
+import { errorMessage, t } from "../i18n";
+import { inverse, midi, nameEs, nearestPitch, stepBy, transpose } from "../lib/pitch";
+import { renderMei } from "../lib/verovio";
+import { Modal } from "../components/Modal";
+import { useToast } from "../components/Toasts";
+
+type Run = (cmd: DomainCommand) => Promise<void>;
+
+/** Duraciones de entrada: tecla (como en los editores habituales), tics, clave de texto. */
+export const DURATIONS = [
+  { key: "6", ticks: 3840, label: "score.dur_whole" },
+  { key: "5", ticks: 1920, label: "score.dur_half" },
+  { key: "4", ticks: 960, label: "score.dur_quarter" },
+  { key: "3", ticks: 480, label: "score.dur_eighth" },
+  { key: "2", ticks: 240, label: "score.dur_sixteenth" },
+] as const;
+
+const FAMILIES: Family[] = ["andean", "woodwinds", "brass", "strings", "keyboards", "voice", "percussion"];
+
+function noteIdFromSvg(id: string | null): string | null {
+  // xml:id = n<uuid sin guiones>_<desplazamiento>
+  const m = id?.match(/^n([0-9a-f]{32})_\d+$/);
+  if (!m) return null;
+  const h = m[1];
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+function svgId(el: Element): string | null {
+  return el.getAttribute("data-id") ?? el.getAttribute("id");
+}
+
+export function ScoreEditor({
+  project,
+  run,
+  setProject,
+}: {
+  project: ProjectView;
+  run: Run;
+  setProject: (p: ProjectView) => void;
+}) {
+  const toast = useToast();
+  const tracks = project.tracks.filter((tr) => tr.kind === "instrument");
+  const [trackId, setTrackId] = useState<string | null>(tracks[0]?.id ?? null);
+  const [score, setScore] = useState<ScoreView | null>(null);
+  const [pages, setPages] = useState<string[] | null>(null);
+  const [renderError, setRenderError] = useState(false);
+  const [duration, setDuration] = useState(960);
+  const [dotted, setDotted] = useState(false);
+  const [cursor, setCursor] = useState(0);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+  const lastPitch = useRef<number | null>(null);
+
+  // Mantener una pista válida seleccionada.
+  useEffect(() => {
+    if (!trackId || !tracks.some((tr) => tr.id === trackId)) setTrackId(tracks[0]?.id ?? null);
+  }, [tracks, trackId]);
+
+  // Pedir la partitura al núcleo cada vez que cambia el proyecto.
+  useEffect(() => {
+    if (!trackId) {
+      setScore(null);
+      return;
+    }
+    let alive = true;
+    api
+      .scoreView(trackId)
+      .then((s) => alive && setScore(s))
+      .catch((e) => toast("error", errorMessage(e)));
+    return () => {
+      alive = false;
+    };
+  }, [trackId, project, toast]);
+
+  // Grabar con Verovio.
+  useEffect(() => {
+    if (!score) return;
+    let alive = true;
+    const width = container.current?.clientWidth || 1000;
+    renderMei(score.mei, width)
+      .then((p) => {
+        if (!alive) return;
+        setPages(p);
+        setRenderError(false);
+      })
+      .catch(() => alive && setRenderError(true));
+    return () => {
+      alive = false;
+    };
+  }, [score]);
+
+  // Resaltar la nota seleccionada.
+  useEffect(() => {
+    const root = container.current;
+    if (!root) return;
+    root.querySelectorAll(".note.is-selected").forEach((el) => el.classList.remove("is-selected"));
+    if (!selected) return;
+    const hex = selected.replace(/-/g, "");
+    root.querySelectorAll(".note").forEach((el) => {
+      if (svgId(el)?.startsWith(`n${hex}_`)) el.classList.add("is-selected");
+    });
+  }, [selected, pages]);
+
+  const notes = useMemo(() => score?.notes ?? [], [score]);
+  const selectedNote = notes.find((n) => n.id === selected) ?? null;
+  const step = dotted ? (duration * 3) / 2 : duration;
+
+  const written = useCallback(
+    (concert: SpelledPitch): SpelledPitch => (score ? transpose(concert, inverse(score.transposition)) ?? concert : concert),
+    [score],
+  );
+  const concert = useCallback(
+    (writtenPitch: SpelledPitch): SpelledPitch | null => (score ? transpose(writtenPitch, score.transposition) : writtenPitch),
+    [score],
+  );
+
+  const outOfRange = (n: NoteEvent | null) =>
+    !!n && !!score && score.low !== null && score.high !== null && (midi(n.pitch) < score.low || midi(n.pitch) > score.high);
+
+  const insert = useCallback(
+    (letter: StepName, asChord: boolean) => {
+      if (!score || !trackId) return;
+      // Referencia en altura ESCRITA: última nota, nota seleccionada o centro del registro escrito.
+      const writtenCenter = Math.round(((score.low ?? 60) + (score.high ?? 72)) / 2) - score.transposition.semitones;
+      const chordBase = asChord && selectedNote ? selectedNote : null;
+      const reference = chordBase
+        ? midi(written(chordBase.pitch)) + 1
+        : (lastPitch.current ?? (selectedNote ? midi(written(selectedNote.pitch)) : writtenCenter));
+      let w = nearestPitch(letter, score.writtenKeyFifths, reference);
+      // En acordes, la nota nueva va por encima de la seleccionada.
+      if (chordBase && midi(w) <= midi(written(chordBase.pitch))) w = { ...w, octave: w.octave + 1 };
+      const pitch = concert(w);
+      if (!pitch) return;
+      const start = chordBase ? chordBase.start : cursor;
+      const duration = chordBase ? chordBase.duration : step;
+      const staff = score.staves > 1 && midi(pitch) < 60 ? 1 : 0;
+      const note: NoteEvent = {
+        id: newId(),
+        start,
+        duration,
+        pitch,
+        velocity: 80,
+        voice: 1,
+        staff,
+        tie_to_next: false,
+        status: "manual",
+        confidence: null,
+      };
+      // Modo sobrescritura (voz 1, mismo pentagrama): se quitan las notas que
+      // empiezan dentro del nuevo valor y se acortan las que lo invaden.
+      const commands: DomainCommand[] = [];
+      if (!chordBase) {
+        for (const n of notes) {
+          if (n.voice !== 1 || n.staff !== staff) continue;
+          const end = n.start + n.duration;
+          if (n.start >= start && n.start < start + duration) {
+            commands.push({ type: "remove_note", track: trackId, note_id: n.id });
+          } else if (n.start < start && end > start) {
+            commands.push({ type: "replace_note", track: trackId, note: { ...n, duration: start - n.start } });
+          }
+        }
+      }
+      commands.push({ type: "insert_note", track: trackId, note });
+      lastPitch.current = midi(w);
+      const cmd: DomainCommand = commands.length === 1 ? commands[0] : { type: "batch", label: "cmd.insert_note", commands };
+      run(cmd).then(() => {
+        setSelected(note.id);
+        if (!chordBase) setCursor(start + duration);
+      });
+    },
+    [score, trackId, cursor, step, selectedNote, written, concert, run, notes],
+  );
+
+  const changePitch = useCallback(
+    (fn: (w: SpelledPitch) => SpelledPitch) => {
+      if (!selectedNote || !trackId || !score) return;
+      const next = concert(fn(written(selectedNote.pitch)));
+      if (!next || midi(next) < 0 || midi(next) > 127) return;
+      lastPitch.current = midi(written(next));
+      run({ type: "replace_note", track: trackId, note: { ...selectedNote, pitch: next, status: selectedNote.status === "automatic" ? "corrected" : selectedNote.status } });
+    },
+    [selectedNote, trackId, score, concert, written, run],
+  );
+
+  const selectNeighbour = useCallback(
+    (dir: 1 | -1) => {
+      if (notes.length === 0) {
+        setCursor(Math.max(0, cursor + dir * step));
+        return;
+      }
+      const ordered = [...notes].sort((a, b) => a.start - b.start || midi(a.pitch) - midi(b.pitch));
+      const idx = selectedNote ? ordered.findIndex((n) => n.id === selectedNote.id) : dir > 0 ? -1 : ordered.length;
+      const next = ordered[idx + dir];
+      if (next) {
+        setSelected(next.id);
+        setCursor(next.start);
+      } else if (dir > 0) {
+        setSelected(null);
+        setCursor(Math.max(...ordered.map((n) => n.start + n.duration)));
+      }
+    },
+    [notes, selectedNote, cursor, step],
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement).tagName;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || adding || !score) return;
+      const key = e.key;
+      const letter = key.toUpperCase();
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[A-G]$/.test(letter) && key.length === 1) {
+        e.preventDefault();
+        insert(letter as StepName, e.shiftKey);
+      } else if (DURATIONS.some((d) => d.key === key) && !e.ctrlKey) {
+        e.preventDefault();
+        setDuration(DURATIONS.find((d) => d.key === key)!.ticks);
+      } else if (key === ".") {
+        e.preventDefault();
+        setDotted((d) => !d);
+      } else if ((key === "0" || key.toLowerCase() === "r") && !e.ctrlKey) {
+        e.preventDefault();
+        setSelected(null);
+        setCursor(cursor + step);
+      } else if ((key === "ArrowUp" || key === "ArrowDown") && selectedNote) {
+        e.preventDefault();
+        const dir = key === "ArrowUp" ? 1 : -1;
+        if (e.ctrlKey || e.metaKey) changePitch((w) => ({ ...w, octave: w.octave + dir }));
+        else if (e.shiftKey) changePitch((w) => ({ ...w, alter: Math.max(-2, Math.min(2, w.alter + dir)) }));
+        else changePitch((w) => stepBy(w, dir, score.writtenKeyFifths));
+      } else if (key === "ArrowLeft" || key === "ArrowRight") {
+        e.preventDefault();
+        selectNeighbour(key === "ArrowLeft" ? -1 : 1);
+      } else if ((key === "Delete" || key === "Backspace") && selectedNote && trackId) {
+        e.preventDefault();
+        run({ type: "remove_note", track: trackId, note_id: selectedNote.id });
+        setSelected(null);
+      } else if (key === "Escape") {
+        setSelected(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [score, adding, insert, cursor, step, selectedNote, changePitch, selectNeighbour, trackId, run]);
+
+  const onScoreClick = (e: React.MouseEvent) => {
+    const root = container.current;
+    if (!root) return;
+    let el = e.target as Element | null;
+    while (el && el !== root) {
+      if (el.classList?.contains("note")) {
+        const id = noteIdFromSvg(svgId(el));
+        const n = notes.find((x) => x.id === id);
+        if (n) {
+          setSelected(n.id);
+          setCursor(n.start);
+          lastPitch.current = midi(written(n.pitch));
+        }
+        return;
+      }
+      el = el.parentElement;
+    }
+    // Clic en un espacio del compás: se busca por posición (el SVG no recibe
+    // clics en zonas sin dibujo).
+    if (!score) return;
+    for (const m of Array.from(root.querySelectorAll(".measure"))) {
+      const r = m.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top - 24 && e.clientY <= r.bottom + 24) {
+        const index = Number(svgId(m)?.replace(/^m/, ""));
+        if (index >= 1 && index <= score.measureBounds.length - 1) {
+          setSelected(null);
+          setCursor(score.measureBounds[index - 1]);
+          lastPitch.current = null;
+        }
+        return;
+      }
+    }
+  };
+
+  const position = (() => {
+    if (!score) return "";
+    const b = score.measureBounds;
+    let m = b.findIndex((x, i) => i + 1 < b.length && cursor >= x && cursor < b[i + 1]);
+    if (m < 0) m = b.length - 2;
+    const beat = Math.floor((cursor - b[m]) / score.ppq) + 1;
+    return t("score.position", { measure: m + 1, beat });
+  })();
+
+  const addInstrument = async (id: string) => {
+    try {
+      const before = new Set(project.tracks.map((tr) => tr.id));
+      const view = await api.addInstrumentTrack(id);
+      setAdding(false);
+      const created = view.tracks.find((tr) => !before.has(tr.id));
+      setProject(view);
+      if (created) setTrackId(created.id);
+    } catch (e) {
+      toast("error", errorMessage(e));
+    }
+  };
+
+  return (
+    <div className="score-editor">
+      <div className="score-toolbar" role="toolbar" aria-label={t("score.toolbar")}>
+        <label className="field-inline">
+          <span className="visually-hidden">{t("score.track")}</span>
+          <select className="select" value={trackId ?? ""} onChange={(e) => setTrackId(e.target.value)} disabled={tracks.length === 0} aria-label={t("score.track")}>
+            {tracks.map((tr) => (
+              <option key={tr.id} value={tr.id}>
+                {tr.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="btn" onClick={() => setAdding(true)}>
+          <Plus size={16} /> {t("score.add_instrument")}
+        </button>
+        <span className="toolbar-sep" aria-hidden />
+        <div className="duration-group" role="radiogroup" aria-label={t("score.duration")}>
+          {DURATIONS.map((d) => (
+            <button
+              key={d.ticks}
+              role="radio"
+              aria-checked={duration === d.ticks}
+              className={`btn icon-btn toggle ${duration === d.ticks ? "on" : ""}`}
+              title={`${t(d.label)} (${d.key})`}
+              aria-label={t(d.label)}
+              onClick={() => setDuration(d.ticks)}
+            >
+              <DurationIcon ticks={d.ticks} />
+            </button>
+          ))}
+          <button
+            className={`btn icon-btn toggle ${dotted ? "on" : ""}`}
+            aria-pressed={dotted}
+            title={`${t("score.dot")} (.)`}
+            aria-label={t("score.dot")}
+            onClick={() => setDotted(!dotted)}
+          >
+            •
+          </button>
+        </div>
+        <span className="small muted score-status" aria-live="polite">
+          {position}
+          {selectedNote && (
+            <>
+              {" · "}
+              {nameEs(written(selectedNote.pitch))}
+              {score && score.transposition.semitones !== 0 && ` (${t("score.sounds")} ${nameEs(selectedNote.pitch)})`}
+              {outOfRange(selectedNote) && (
+                <span className="badge warn" style={{ marginLeft: 8 }}>
+                  <AlertTriangle size={12} /> {t("score.out_of_range")}
+                </span>
+              )}
+            </>
+          )}
+        </span>
+      </div>
+
+      {tracks.length === 0 ? (
+        <div className="empty" style={{ margin: 24 }}>
+          <Music size={24} />
+          <strong>{t("score.empty_title")}</strong>
+          <span className="small">{t("score.empty_body")}</span>
+          <button className="btn btn-primary" onClick={() => setAdding(true)}>
+            <Plus size={16} /> {t("score.add_instrument")}
+          </button>
+        </div>
+      ) : (
+        <div className="score-scroll">
+          <p className="small muted score-hint">{t("score.keyboard_hint")}</p>
+          <div ref={container} className="score-paper" onClick={onScoreClick} aria-label={t("score.paper")} role="figure">
+            {renderError ? (
+              <p className="muted">{t("score.render_error")}</p>
+            ) : pages === null ? (
+              <p className="muted">{t("common.loading")}</p>
+            ) : (
+              pages.map((svg, i) => <div key={i} className="score-page" dangerouslySetInnerHTML={{ __html: svg }} />)
+            )}
+          </div>
+        </div>
+      )}
+
+      <InstrumentPicker open={adding} onClose={() => setAdding(false)} onPick={addInstrument} />
+    </div>
+  );
+}
+
+/** Icono de figura dibujado (no depende de fuentes musicales del sistema). */
+function DurationIcon({ ticks }: { ticks: number }) {
+  const hollow = ticks >= 1920;
+  const stem = ticks < 3840;
+  const flags = ticks === 480 ? 1 : ticks === 240 ? 2 : 0;
+  return (
+    <svg width="18" height="22" viewBox="0 0 18 22" aria-hidden>
+      <ellipse cx="7" cy="17" rx="4.6" ry="3.4" transform="rotate(-20 7 17)" fill={hollow ? "none" : "currentColor"} stroke="currentColor" strokeWidth="1.6" />
+      {stem && <line x1="11.2" y1="16" x2="11.2" y2="2" stroke="currentColor" strokeWidth="1.6" />}
+      {Array.from({ length: flags }, (_, i) => (
+        <path key={i} d={`M11.2 ${2 + i * 4} q5 2 4.5 7`} fill="none" stroke="currentColor" strokeWidth="1.6" />
+      ))}
+    </svg>
+  );
+}
+
+function InstrumentPicker({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (id: string) => void }) {
+  const [catalog, setCatalog] = useState<InstrumentView[] | null>(null);
+  useEffect(() => {
+    if (open && !catalog) api.instrumentCatalog().then(setCatalog).catch(() => setCatalog([]));
+  }, [open, catalog]);
+  return (
+    <Modal open={open} title={t("score.pick_title")} onClose={onClose}>
+      <div className="instrument-picker">
+        {catalog === null ? (
+          <p className="muted">{t("common.loading")}</p>
+        ) : (
+          FAMILIES.map((f) => {
+            const items = catalog.filter((i) => i.family === f);
+            if (items.length === 0) return null;
+            return (
+              <section key={f}>
+                <h3 className="small muted">{t(`family.${f}`)}</h3>
+                <ul className="list">
+                  {items.map((i) => (
+                    <li key={i.id}>
+                      <button className="instrument-item" onClick={() => onPick(i.id)} title={i.notes}>
+                        <span className="grow">
+                          {i.name}
+                          {i.needsValidation && <span className="badge warn" style={{ marginLeft: 8 }}>{t("score.needs_validation")}</span>}
+                          <span className="small muted" style={{ display: "block" }}>
+                            {i.notes}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })
+        )}
+      </div>
+      <div className="modal-actions">
+        <button className="btn" onClick={onClose}>
+          {t("common.cancel")}
+        </button>
+      </div>
+    </Modal>
+  );
+}

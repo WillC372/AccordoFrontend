@@ -1,0 +1,143 @@
+// Editor de partituras con backend y Verovio SIMULADOS: se comprueban los
+// comandos enviados. El grabado real se valida en AccordoBackend (crate
+// accordo-notation) y en la app real.
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { ScoreEditor } from "./ScoreEditor";
+import { ToastProvider } from "../components/Toasts";
+import type { DomainCommand, NoteEvent, ProjectView, ScoreView } from "../lib/api";
+
+vi.mock("../lib/verovio", () => ({
+  renderMei: async (mei: string) => [`<svg><g class="measure" data-id="m1"><g class="note" data-id="${mei}"><text>nota</text></g></g></svg>`],
+}));
+
+const NOTE: NoteEvent = {
+  id: "0f8fad5b-d9cb-469f-a165-70867728950e",
+  start: 0,
+  duration: 960,
+  pitch: { step: "A", alter: 0, octave: 4 },
+  velocity: 80,
+  voice: 1,
+  staff: 0,
+  tie_to_next: false,
+  status: "automatic",
+  confidence: 0.4,
+};
+
+function project(kind: "instrument" | "none" = "instrument"): ProjectView {
+  return {
+    id: "p", path: "/p", title: "P", description: "", createdMs: 0, modifiedMs: 0, dirty: false, canUndo: false, canRedo: false,
+    undoLabel: null, tempoBpm: 120, tempoChanges: 1, meter: [4, 4], keyFifths: 0, keyMode: "Major", keyTonic: "Do",
+    tracks: kind === "none" ? [] : [{ id: "t1", name: "Clarinete en Si♭", kind: "instrument", color: 0, volumeDb: 0, pan: 0, mute: false, solo: false, instrumentId: "woodwinds.clarinet_bb", noteCount: 1, clipCount: 0, clips: [] }],
+    contributors: [], rights: [], missingMedia: [], sampleRate: 48000,
+  };
+}
+
+function scoreView(notes: NoteEvent[]): ScoreView {
+  return {
+    trackId: "t1", instrumentId: "woodwinds.clarinet_bb",
+    // El mock de Verovio usa el MEI como id de la nota dibujada.
+    mei: `n${NOTE.id.replace(/-/g, "")}_0`,
+    measureBounds: [0, 3840, 7680, 11520, 15360], ppq: 960, staves: 1, low: 50, high: 94,
+    transposition: { steps: -1, semitones: -2 }, writtenKeyFifths: 2, notes,
+  };
+}
+
+function setup(notes: NoteEvent[] = [NOTE], kind: "instrument" | "none" = "instrument") {
+  const sent: DomainCommand[] = [];
+  const calls: string[] = [];
+  mockIPC((cmd, args) => {
+    calls.push(cmd);
+    if (cmd === "score_view") return scoreView(notes);
+    if (cmd === "instrument_catalog")
+      return [
+        { id: "andean.quena", name: "Quena", family: "andean", low: 67, high: 98, notes: "Afinada en Sol", staves: 1, transposing: false, needsValidation: true },
+        { id: "strings.violin", name: "Violín", family: "strings", low: 55, high: 105, notes: "", staves: 1, transposing: false, needsValidation: false },
+      ];
+    if (cmd === "add_instrument_track") return { ...project(), tracks: [...project().tracks, { ...project().tracks[0], id: "t2", name: "Quena", instrumentId: (args as { instrumentId: string }).instrumentId }] };
+    return null;
+  });
+  const run = vi.fn(async (c: DomainCommand) => {
+    sent.push(c);
+  });
+  const setProject = vi.fn();
+  render(
+    <ToastProvider>
+      <ScoreEditor project={project(kind)} run={run} setProject={setProject} />
+    </ToastProvider>,
+  );
+  return { sent, calls, setProject };
+}
+
+afterEach(() => clearMocks());
+
+test("escribir una letra inserta la nota escrita convertida a concierto", async () => {
+  const user = userEvent.setup();
+  const { sent } = setup([]);
+  await screen.findByText("nota");
+  // Clarinete en Si♭, Re mayor escrito: «F» es Fa♯ escrito → Mi de concierto.
+  await user.keyboard("f");
+  const cmd = sent[0] as Extract<DomainCommand, { type: "insert_note" }>;
+  expect(cmd.type).toBe("insert_note");
+  expect(cmd.note.pitch).toEqual({ step: "E", alter: 0, octave: 5 });
+  expect(cmd.note).toMatchObject({ start: 0, duration: 960, staff: 0, status: "manual" });
+  // Corchea con puntillo y siguiente nota a continuación.
+  await user.keyboard("3.");
+  await user.keyboard("g");
+  const second = sent[1] as Extract<DomainCommand, { type: "insert_note" }>;
+  expect(second.note).toMatchObject({ start: 960, duration: 720 });
+  expect(screen.getByText(/Compás 1, pulso 2/)).toBeInTheDocument();
+});
+
+test("seleccionar una nota y cambiarla marca las automáticas como corregidas", async () => {
+  const user = userEvent.setup();
+  const { sent } = setup();
+  await user.click(await screen.findByText("nota"));
+  // Escrita: La4 + segunda mayor = Si4; suena La4.
+  expect(screen.getByText(/Si4 \(suena La4\)/)).toBeInTheDocument();
+  await user.keyboard("{ArrowUp}");
+  const cmd = sent[0] as Extract<DomainCommand, { type: "replace_note" }>;
+  expect(cmd.type).toBe("replace_note");
+  // Si4 escrito → Do♯5 escrito (Re mayor) → suena Si4.
+  expect(cmd.note.pitch).toEqual({ step: "B", alter: 0, octave: 4 });
+  expect(cmd.note.status).toBe("corrected");
+  await user.keyboard("{Control>}{ArrowDown}{/Control}");
+  expect((sent[1] as Extract<DomainCommand, { type: "replace_note" }>).note.pitch).toEqual({ step: "A", alter: 0, octave: 3 });
+  await user.keyboard("{Delete}");
+  expect(sent[2]).toEqual({ type: "remove_note", track: "t1", note_id: NOTE.id });
+});
+
+test("añadir instrumento desde el catálogo agrupado", async () => {
+  const user = userEvent.setup();
+  const { calls, setProject } = setup([], "none");
+  expect(screen.getByText("No hay pistas de instrumento")).toBeInTheDocument();
+  await user.click(screen.getAllByRole("button", { name: /Añadir instrumento/ })[0]);
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("Andinos y tradicionales")).toBeInTheDocument();
+  expect(within(dialog).getByText("Registro por validar")).toBeInTheDocument();
+  await user.click(within(dialog).getByRole("button", { name: /Quena/ }));
+  await waitFor(() => expect(setProject).toHaveBeenCalled());
+  expect(calls).toContain("add_instrument_track");
+});
+
+test("escribir sobre una nota la reemplaza y Mayús+letra forma un acorde", async () => {
+  const user = userEvent.setup();
+  const { sent } = setup([{ ...NOTE, start: 0, duration: 1920 }]);
+  await screen.findByText("nota");
+  // Cursor en 0: la nueva negra sustituye a la blanca existente (una sola acción).
+  await user.keyboard("c");
+  const batch = sent[0] as Extract<DomainCommand, { type: "batch" }>;
+  expect(batch.type).toBe("batch");
+  expect(batch.commands[0]).toEqual({ type: "remove_note", track: "t1", note_id: NOTE.id });
+  expect(batch.commands[1].type).toBe("insert_note");
+
+  // Seleccionar la nota existente y añadir una tercera por encima como acorde.
+  await user.click(screen.getByText("nota"));
+  await user.keyboard("{Shift>}D{/Shift}");
+  const chord = sent[1] as Extract<DomainCommand, { type: "insert_note" }>;
+  expect(chord.type).toBe("insert_note");
+  expect(chord.note).toMatchObject({ start: 0, duration: 1920 });
+  // Escrito: Si4 seleccionado → Re5 por encima → suena Do5.
+  expect(chord.note.pitch).toEqual({ step: "C", alter: 0, octave: 5 });
+});

@@ -34,10 +34,11 @@ import { keyOptions, keyValue, METER_DENOMINATORS } from "../lib/music";
 import { useToast } from "../components/Toasts";
 import { Transport, useTransport } from "../components/Transport";
 import { AudioEditor } from "./AudioEditor";
+import { ScoreEditor } from "./ScoreEditor";
 
 type Run = (cmd: DomainCommand) => Promise<void>;
 
-export type WorkspaceView = "overview" | "audio";
+export type WorkspaceView = "overview" | "audio" | "score";
 
 export function Workspace({
   project,
@@ -127,6 +128,8 @@ export function Workspace({
 
       {view === "audio" ? (
         <AudioEditor project={project} run={run} />
+      ) : view === "score" ? (
+        <ScoreEditor project={project} run={run} setProject={setProject} />
       ) : (
         <div className="workspace-body">
           <MusicalProperties project={project} run={run} />

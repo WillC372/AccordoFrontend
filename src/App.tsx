@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AudioWaveform, FolderKanban, Home } from "lucide-react";
+import { AudioWaveform, FileMusic, FolderKanban, Home } from "lucide-react";
 import { api, type ProjectView } from "./lib/api";
 import { errorMessage, formatDate, t } from "./i18n";
 import { AccordoSymbol } from "./components/Logo";
@@ -10,7 +10,7 @@ import { Welcome } from "./screens/Welcome";
 import { Workspace } from "./screens/Workspace";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
-type Screen = "home" | "project" | "audio";
+type Screen = "home" | "project" | "audio" | "score";
 
 export function App() {
   const [project, setProject] = useState<ProjectView | null>(null);
@@ -128,6 +128,15 @@ export function App() {
               <AudioWaveform size={16} /> {t("nav.audio")}
             </button>
           )}
+          {project && (
+            <button
+              className="nav-item"
+              aria-current={screen === "score" ? "page" : undefined}
+              onClick={() => setScreen("score")}
+            >
+              <FileMusic size={16} /> {t("nav.score")}
+            </button>
+          )}
         </nav>
         <div className="sidebar-footer">ACCORDO {version && `v${version}`}</div>
       </aside>
@@ -138,7 +147,7 @@ export function App() {
             project={project}
             setProject={setProject}
             onClose={closeProject}
-            view={screen === "audio" ? "audio" : "overview"}
+            view={screen === "audio" ? "audio" : screen === "score" ? "score" : "overview"}
           />
         ) : (
           <Welcome

@@ -159,6 +159,10 @@ export type DomainCommand =
   | { type: "set_track_mix"; id: string; mix: { volume_db: number; pan: number; mute: boolean; solo: boolean } }
   | { type: "rename_track"; id: string; name: string }
   | { type: "remove_track"; id: string }
+  | { type: "batch"; label: string; commands: DomainCommand[] }
+  | { type: "insert_note"; track: string; note: NoteEvent }
+  | { type: "remove_note"; track: string; note_id: string }
+  | { type: "replace_note"; track: string; note: NoteEvent }
   | { type: "replace_clips"; label: string; track: string; remove: string[]; add: ClipPayload[] };
 
 /** Forma serializada de un clip en los comandos (snake_case como en Rust). */
@@ -190,6 +194,61 @@ export interface TransportView {
   device: string | null;
 }
 
+export type StepName = "C" | "D" | "E" | "F" | "G" | "A" | "B";
+
+export interface SpelledPitch {
+  step: StepName;
+  alter: number;
+  octave: number;
+}
+
+/** Nota del modelo (serialización snake_case de Rust). */
+export interface NoteEvent {
+  id: string;
+  start: number;
+  duration: number;
+  pitch: SpelledPitch;
+  velocity: number;
+  voice: number;
+  staff: number;
+  tie_to_next: boolean;
+  status: "manual" | "automatic" | "corrected" | "validated";
+  confidence: number | null;
+}
+
+export interface Interval {
+  steps: number;
+  semitones: number;
+}
+
+export type Family = "keyboards" | "strings" | "woodwinds" | "brass" | "percussion" | "voice" | "andean";
+
+export interface InstrumentView {
+  id: string;
+  name: string;
+  family: Family;
+  low: number;
+  high: number;
+  notes: string;
+  staves: number;
+  transposing: boolean;
+  needsValidation: boolean;
+}
+
+export interface ScoreView {
+  trackId: string;
+  instrumentId: string;
+  mei: string;
+  measureBounds: number[];
+  ppq: number;
+  staves: number;
+  low: number | null;
+  high: number | null;
+  transposition: Interval;
+  writtenKeyFifths: number;
+  notes: NoteEvent[];
+}
+
 export interface AppInfo {
   version: string;
   os: string;
@@ -219,6 +278,9 @@ export const api = {
   stop: () => invoke<TransportView>("audio_stop"),
   seek: (seconds: number) => invoke<TransportView>("audio_seek", { seconds }),
   transport: () => invoke<TransportView>("audio_transport"),
+  instrumentCatalog: () => invoke<InstrumentView[]>("instrument_catalog"),
+  addInstrumentTrack: (instrumentId: string) => invoke<ProjectView>("add_instrument_track", { instrumentId }),
+  scoreView: (trackId: string) => invoke<ScoreView>("score_view", { trackId }),
   assetPeaks: (assetId: string) => invoke<PeaksView>("asset_peaks", { assetId }),
   recentProjects: () => invoke<RecentProject[]>("recent_projects"),
   forgetRecent: (path: string) => invoke<void>("forget_recent", { path }),
