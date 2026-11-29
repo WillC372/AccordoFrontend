@@ -97,7 +97,7 @@ export function Workspace({
           {project.dirty ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}
           {project.dirty ? t("workspace.unsaved") : t("workspace.saved")}
         </span>
-        <Transport hasAudio={project.tracks.some((tr) => tr.kind === "audio" && tr.clipCount > 0)} />
+        <Transport hasAudio={project.tracks.some((tr) => tr.clipCount > 0 || tr.noteCount > 0)} />
         <div className="toolbar">
           <button className="btn icon-btn" title={undoTitle} aria-label={undoTitle} disabled={!project.canUndo} onClick={() => call(api.undo)}>
             <Undo2 size={16} />
