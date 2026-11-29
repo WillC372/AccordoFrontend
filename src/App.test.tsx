@@ -213,3 +213,42 @@ test("exportar WAV pide la ruta y llama al núcleo", async () => {
   expect(calls.find((c) => c.cmd === "export_wav")?.args).toEqual({ path: "/home/u/Huayno.wav" });
   expect(screen.getByRole("button", { name: "MIDI…" })).toBeEnabled();
 });
+
+test("analizar muestra candidatos con confianza y aplica la tonalidad elegida", async () => {
+  const user = userEvent.setup();
+  const calls: Call[] = [];
+  mockIPC((cmd, args) => {
+    calls.push({ cmd, args: (args ?? {}) as Record<string, unknown> });
+    if (cmd === "recent_projects") return [{ path: "/a/Huayno.accordo", title: "Huayno", openedMs: 0, missing: false }];
+    if (cmd === "open_project") return { project: baseProject(), recoveryAvailable: false, recoveryWrittenMs: null };
+    if (cmd === "analyze")
+      return [
+        { trackId: null, name: "", seconds: 0, tempos: [], keys: [
+          { key: { fifths: 1, mode: "Minor" }, correlation: 0.8, confidence: 0.62 },
+          { key: { fifths: 1, mode: "Major" }, correlation: 0.7, confidence: 0.25 },
+        ] },
+        { trackId: "a1", name: "Toma", seconds: 30, keys: [], tempos: [{ bpm: 96.2, confidence: 0.7 }] },
+      ];
+    if (cmd === "execute") return baseProject();
+    if (cmd === "transpose_project") return baseProject();
+    if (cmd === "export_check") return { decision: "allowed" };
+    if (cmd === "list_versions") return [];
+    if (cmd === "audio_transport") return { available: false, playing: false, positionSeconds: 0, lengthSeconds: 0, device: null };
+    return null;
+  });
+  renderApp();
+  await user.click(await screen.findByRole("button", { name: /^Huayno/ }));
+  await user.click(await screen.findByRole("button", { name: "Analizar…" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(await within(dialog).findByText(/Mi menor \(1 sostenido\)/)).toBeInTheDocument();
+  expect(within(dialog).getByText("62 %")).toBeInTheDocument();
+  expect(within(dialog).getByText("96.2 BPM")).toBeInTheDocument();
+  await user.click(within(dialog).getAllByRole("button", { name: "Aplicar" })[0]);
+  expect(calls.find((c) => c.cmd === "execute")?.args).toEqual({
+    command: { type: "set_key", change: { at: 0, key: { fifths: 1, mode: "Minor" }, confidence: 0.62 } },
+  });
+  await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
+  await user.click(screen.getByRole("button", { name: "Transportar…" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Transportar" }));
+  expect(calls.find((c) => c.cmd === "transpose_project")?.args).toEqual({ steps: 1, semitones: 2 });
+});

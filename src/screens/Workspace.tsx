@@ -36,6 +36,7 @@ import { keyOptions, keyValue, METER_DENOMINATORS } from "../lib/music";
 import { useToast } from "../components/Toasts";
 import { Transport, useTransport } from "../components/Transport";
 import { AudioEditor } from "./AudioEditor";
+import { AnalysisDialog, TransposeDialog } from "../components/ProjectTools";
 import { ScoreEditor } from "./ScoreEditor";
 
 type Run = (cmd: DomainCommand) => Promise<void>;
@@ -134,7 +135,7 @@ export function Workspace({
         <ScoreEditor project={project} run={run} setProject={setProject} />
       ) : (
         <div className="workspace-body">
-          <MusicalProperties project={project} run={run} />
+          <MusicalProperties project={project} run={run} setProject={setProject} />
           <Tracks project={project} run={run} setProject={setProject} />
           <Credits project={project} run={run} />
           <Rights project={project} run={run} />
@@ -146,7 +147,8 @@ export function Workspace({
   );
 }
 
-function MusicalProperties({ project, run }: { project: ProjectView; run: Run }) {
+function MusicalProperties({ project, run, setProject }: { project: ProjectView; run: Run; setProject: (p: ProjectView) => void }) {
+  const [dialog, setDialog] = useState<null | "transpose" | "analyze">(null);
   const [tempo, setTempo] = useState(String(project.tempoBpm));
   useEffect(() => setTempo(String(project.tempoBpm)), [project.tempoBpm]);
   const [num, den] = project.meter;
@@ -228,6 +230,16 @@ function MusicalProperties({ project, run }: { project: ProjectView; run: Run })
           </select>
         </label>
       </div>
+      <div className="row">
+        <button className="btn" onClick={() => setDialog("analyze")}>
+          {t("props.analyze")}
+        </button>
+        <button className="btn" onClick={() => setDialog("transpose")}>
+          {t("props.transpose")}
+        </button>
+      </div>
+      <TransposeDialog open={dialog === "transpose"} onClose={() => setDialog(null)} setProject={setProject} />
+      <AnalysisDialog open={dialog === "analyze"} onClose={() => setDialog(null)} run={run} />
     </section>
   );
 }

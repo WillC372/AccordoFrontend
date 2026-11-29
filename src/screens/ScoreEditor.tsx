@@ -63,6 +63,8 @@ export function ScoreEditor({
   const [cursor, setCursor] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const [target, setTarget] = useState<InstrumentView | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const lastPitch = useRef<number | null>(null);
 
@@ -220,7 +222,7 @@ export function ScoreEditor({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
-      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || adding || !score) return;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || adding || changing || target || !score) return;
       const key = e.key;
       const letter = key.toUpperCase();
       if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[A-G]$/.test(letter) && key.length === 1) {
@@ -255,7 +257,7 @@ export function ScoreEditor({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [score, adding, insert, cursor, step, selectedNote, changePitch, selectNeighbour, trackId, run]);
+  }, [score, adding, changing, target, insert, cursor, step, selectedNote, changePitch, selectNeighbour, trackId, run]);
 
   const onScoreClick = (e: React.MouseEvent) => {
     const root = container.current;
@@ -300,7 +302,8 @@ export function ScoreEditor({
     return t("score.position", { measure: m + 1, beat });
   })();
 
-  const addInstrument = async (id: string) => {
+  const addInstrument = async (inst: InstrumentView) => {
+    const id = inst.id;
     try {
       const before = new Set(project.tracks.map((tr) => tr.id));
       const view = await api.addInstrumentTrack(id);
@@ -328,6 +331,9 @@ export function ScoreEditor({
         </label>
         <button className="btn" onClick={() => setAdding(true)}>
           <Plus size={16} /> {t("score.add_instrument")}
+        </button>
+        <button className="btn" onClick={() => setChanging(true)} disabled={!score}>
+          {t("score.change_instrument")}
         </button>
         <span className="toolbar-sep" aria-hidden />
         <div className="duration-group" role="radiogroup" aria-label={t("score.duration")}>
@@ -399,6 +405,30 @@ export function ScoreEditor({
       )}
 
       <InstrumentPicker open={adding} onClose={() => setAdding(false)} onPick={addInstrument} />
+      <InstrumentPicker
+        open={changing}
+        onClose={() => setChanging(false)}
+        onPick={(inst) => {
+          setChanging(false);
+          setTarget(inst);
+        }}
+      />
+      {score && trackId && (
+        <ChangeInstrumentDialog
+          target={target}
+          notes={notes}
+          onClose={() => setTarget(null)}
+          onApply={async (octaves) => {
+            if (!target) return;
+            try {
+              setProject(await api.changeInstrument(trackId, target.id, octaves));
+              setTarget(null);
+            } catch (e) {
+              toast("error", errorMessage(e));
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -419,7 +449,59 @@ function DurationIcon({ ticks }: { ticks: number }) {
   );
 }
 
-function InstrumentPicker({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (id: string) => void }) {
+/** Cuántas notas quedan fuera del registro de `inst` al mover `octaves` octavas. */
+export function outOfRangeCount(notes: NoteEvent[], inst: { low: number; high: number }, octaves: number): number {
+  return notes.filter((n) => {
+    const m = midi(n.pitch) + 12 * octaves;
+    return m < inst.low || m > inst.high;
+  }).length;
+}
+
+function ChangeInstrumentDialog({
+  target,
+  notes,
+  onClose,
+  onApply,
+}: {
+  target: InstrumentView | null;
+  notes: NoteEvent[];
+  onClose: () => void;
+  onApply: (octaves: number) => void;
+}) {
+  const shifts = [-2, -1, 0, 1, 2];
+  const counts = target ? shifts.map((k) => outOfRangeCount(notes, target, k)) : [];
+  const best = target ? shifts.reduce((b, k, i) => (counts[i] < counts[shifts.indexOf(b)] || (counts[i] === counts[shifts.indexOf(b)] && Math.abs(k) < Math.abs(b)) ? k : b), 0) : 0;
+  const [choice, setChoice] = useState(0);
+  useEffect(() => setChoice(best), [best, target]);
+  const label = (k: number) =>
+    k === 0 ? t("score.octave_none") : k > 0 ? t("score.octave_up", { n: k }) : t("score.octave_down", { n: -k });
+  return (
+    <Modal open={!!target} title={t("score.change_title", { name: target?.name ?? "" })} onClose={onClose}>
+      <div className="octave-options" role="radiogroup">
+        {shifts.map((k, i) => (
+          <label key={k}>
+            <input type="radio" name="octave" checked={choice === k} onChange={() => setChoice(k)} />
+            <span>
+              {t("score.octave_option", { shift: label(k), count: counts[i] ?? 0 })}
+              {k === best && <span className="badge ok" style={{ marginLeft: 8 }}>{t("score.recommended")}</span>}
+            </span>
+          </label>
+        ))}
+      </div>
+      {target?.needsValidation && <p className="small muted">{t("score.needs_validation")}: {target.notes}</p>}
+      <div className="modal-actions">
+        <button className="btn" onClick={onClose}>
+          {t("common.cancel")}
+        </button>
+        <button className="btn btn-primary" onClick={() => onApply(choice)}>
+          {t("score.change_apply")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function InstrumentPicker({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (inst: InstrumentView) => void }) {
   const [catalog, setCatalog] = useState<InstrumentView[] | null>(null);
   useEffect(() => {
     if (open && !catalog) api.instrumentCatalog().then(setCatalog).catch(() => setCatalog([]));
@@ -439,7 +521,7 @@ function InstrumentPicker({ open, onClose, onPick }: { open: boolean; onClose: (
                 <ul className="list">
                   {items.map((i) => (
                     <li key={i.id}>
-                      <button className="instrument-item" onClick={() => onPick(i.id)} title={i.notes}>
+                      <button className="instrument-item" onClick={() => onPick(i)} title={i.notes}>
                         <span className="grow">
                           {i.name}
                           {i.needsValidation && <span className="badge warn" style={{ marginLeft: 8 }}>{t("score.needs_validation")}</span>}

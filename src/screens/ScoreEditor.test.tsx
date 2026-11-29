@@ -141,3 +141,29 @@ test("escribir sobre una nota la reemplaza y Mayús+letra forma un acorde", asyn
   // Escrito: Si4 seleccionado → Re5 por encima → suena Do5.
   expect(chord.note.pitch).toEqual({ step: "C", alter: 0, octave: 5 });
 });
+
+test("cambiar de instrumento recomienda la octava con menos notas fuera de registro", async () => {
+  const user = userEvent.setup();
+  const calls: { cmd: string; args: unknown }[] = [];
+  // Notas graves (La3) que la quena (Sol4–Re7) solo cubre una octava arriba.
+  const low: NoteEvent = { ...NOTE, pitch: { step: "A", alter: 0, octave: 3 } };
+  mockIPC((cmd, args) => {
+    calls.push({ cmd, args });
+    if (cmd === "score_view") return scoreView([low]);
+    if (cmd === "instrument_catalog")
+      return [{ id: "andean.quena", name: "Quena", family: "andean", low: 67, high: 98, notes: "Afinada en Sol", staves: 1, transposing: false, needsValidation: true }];
+    if (cmd === "change_instrument") return project();
+    return null;
+  });
+  render(
+    <ToastProvider>
+      <ScoreEditor project={project()} run={vi.fn(async () => {})} setProject={vi.fn()} />
+    </ToastProvider>,
+  );
+  await user.click(await screen.findByRole("button", { name: "Cambiar instrumento…" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /Quena/ }));
+  const option = await screen.findByText(/1 octava\(s\) arriba: 0 notas fuera del registro/);
+  expect(within(option.parentElement!).getByText("recomendado")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Cambiar" }));
+  await waitFor(() => expect(calls.find((c) => c.cmd === "change_instrument")?.args).toEqual({ trackId: "t1", instrumentId: "andean.quena", octaves: 1 }));
+});

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AudioWaveform, FileMusic, FolderKanban, Home } from "lucide-react";
+import { AudioWaveform, FileMusic, FolderKanban, Home, Moon, Sun } from "lucide-react";
 import { api, type ProjectView } from "./lib/api";
 import { errorMessage, formatDate, t } from "./i18n";
 import { AccordoSymbol } from "./components/Logo";
@@ -18,6 +18,21 @@ export function App() {
   const [recovery, setRecovery] = useState<number | null>(null);
   const [createRequested, setCreateRequested] = useState(false);
   const [version, setVersion] = useState("");
+  const [theme, setTheme] = useState<"dark" | "light">(() => {
+    try {
+      return localStorage.getItem("accordo.theme") === "light" ? "light" : "dark";
+    } catch {
+      return "dark";
+    }
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem("accordo.theme", theme);
+    } catch {
+      /* preferencia no persistente */
+    }
+  }, [theme]);
   const toast = useToast();
 
   useEffect(() => {
@@ -138,7 +153,12 @@ export function App() {
             </button>
           )}
         </nav>
-        <div className="sidebar-footer">ACCORDO {version && `v${version}`}</div>
+        <div className="sidebar-footer">
+          <button className="nav-item" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
+            {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />} {t(theme === "dark" ? "theme.toggle_light" : "theme.toggle_dark")}
+          </button>
+          <div style={{ padding: "8px 12px 0" }}>ACCORDO {version && `v${version}`}</div>
+        </div>
       </aside>
 
       <main className="main">

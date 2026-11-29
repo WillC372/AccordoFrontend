@@ -249,6 +249,25 @@ export interface ScoreView {
   notes: NoteEvent[];
 }
 
+export interface KeyCandidate {
+  key: { fifths: number; mode: Mode };
+  correlation: number;
+  confidence: number;
+}
+
+export interface TempoCandidate {
+  bpm: number;
+  confidence: number;
+}
+
+export interface AnalysisSource {
+  trackId: string | null;
+  name: string;
+  keys: KeyCandidate[];
+  tempos: TempoCandidate[];
+  seconds: number;
+}
+
 export interface AppInfo {
   version: string;
   os: string;
@@ -281,6 +300,10 @@ export const api = {
   importMidi: (path: string) => invoke<ProjectView>("import_midi", { path }),
   exportMidi: (path: string) => invoke<void>("export_midi", { path }),
   exportWav: (path: string) => invoke<number>("export_wav", { path }),
+  transposeProject: (steps: number, semitones: number) => invoke<ProjectView>("transpose_project", { steps, semitones }),
+  changeInstrument: (trackId: string, instrumentId: string, octaves: number) =>
+    invoke<ProjectView>("change_instrument", { trackId, instrumentId, octaves }),
+  analyze: () => invoke<AnalysisSource[]>("analyze"),
   instrumentCatalog: () => invoke<InstrumentView[]>("instrument_catalog"),
   addInstrumentTrack: (instrumentId: string) => invoke<ProjectView>("add_instrument_track", { instrumentId }),
   scoreView: (trackId: string) => invoke<ScoreView>("score_view", { trackId }),
