@@ -1,0 +1,14 @@
+{
+  "name": "@accordo/design-tokens",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./tokens.css": "./tokens.css",
+    "./tokens": "./tokens.ts"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test contrast.test.mjs"
+  }
+}
