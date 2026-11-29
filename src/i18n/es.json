@@ -366,5 +366,16 @@
   "learn.rec.leaps": "Hay saltos de hasta {largest} semitonos: practica esos intervalos aislados, despacio, antes de integrarlos.",
   "learn.rec.extreme_register": "El {percent} % de las notas está en los extremos del registro: alterna con pasajes cómodos para no cansarte.",
   "learn.rec.unvalidated_instrument": "El registro de este instrumento en la biblioteca aún no ha sido validado por intérpretes: tómalo como referencia.",
-  "learn.limits": "Cómo se calcula: es una estimación heurística a partir de la densidad de ataques, los saltos, el uso de los extremos del registro y la amplitud usada. No tiene en cuenta digitaciones, respiración, cambios de posición, articulación ni técnica extendida, y no ha sido validada por pedagogos: úsala para orientar el estudio, no para calificar."
+  "learn.limits": "Cómo se calcula: es una estimación heurística a partir de la densidad de ataques, los saltos, el uso de los extremos del registro y la amplitud usada. No tiene en cuenta digitaciones, respiración, cambios de posición, articulación ni técnica extendida, y no ha sido validada por pedagogos: úsala para orientar el estudio, no para calificar.",
+  "transcribe.button": "Transcribir a partitura…",
+  "transcribe.title": "Transcribir audio a partitura",
+  "transcribe.instrument": "Escribir para",
+  "transcribe.ignore_weak": "Ignorar notas débiles (suelen ser armónicos, no notas tocadas)",
+  "transcribe.in_range": "Solo notas dentro del registro del instrumento",
+  "transcribe.note": "Usa el modelo Basic Pitch (Spotify, Apache-2.0) en tu equipo, sin conexión. Funciona mejor con un solo instrumento melódico o armónico grabado limpio; con mezclas densas, percusión o mucha reverberación comete más errores. El resultado se cuantiza a semicorcheas con el tempo del proyecto (ajústalo antes) y va a una pista nueva con las notas marcadas como automáticas para que las revises.",
+  "transcribe.run": "Transcribir",
+  "transcribe.running": "Transcribiendo…",
+  "transcribe.done": "{count} notas transcritas en una pista nueva. Revísalas en Partitura.",
+  "transcribe.none": "No se detectaron notas en este clip.",
+  "cmd.transcribe": "transcribir audio"
 }

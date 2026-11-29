@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Gauge, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
-import { api, clipPayload, newId, type ClipView, type DomainCommand, type PeaksView, type ProjectView, type TrackView } from "../lib/api";
+import { Copy, Gauge, Music4, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  api,
+  clipPayload,
+  newId,
+  type ClipView,
+  type DomainCommand,
+  type InstrumentView,
+  type PeaksView,
+  type ProjectView,
+  type TrackView,
+} from "../lib/api";
+import { FAMILIES } from "./ScoreEditor";
 import { errorMessage, t } from "../i18n";
 import { Modal } from "../components/Modal";
 import { useToast } from "../components/Toasts";
@@ -111,6 +122,7 @@ export function AudioEditor({
   setProject?: (p: ProjectView) => void;
 }) {
   const [processing, setProcessing] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const { state: transport, seek } = useTransport();
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const [selected, setSelected] = useState<Selection | null>(null);
@@ -275,6 +287,9 @@ export function AudioEditor({
         <button className="btn" disabled={!current || !setProject} onClick={() => setProcessing(true)}>
           <Gauge size={16} /> {t("audio.tempo_pitch")}
         </button>
+        <button className="btn" disabled={!current || !setProject} onClick={() => setTranscribing(true)}>
+          <Music4 size={16} /> {t("transcribe.button")}
+        </button>
         <span className="small muted audio-hint">{t("audio.keyboard_hint")}</span>
       </div>
 
@@ -344,6 +359,18 @@ export function AudioEditor({
         </div>
       </div>
       {current && setProject && (
+        <TranscribeDialog
+          open={transcribing}
+          onClose={() => setTranscribing(false)}
+          onRun={async (instrumentId, ignoreWeak, instrumentRange) => {
+            const r = await api.transcribeClip(current.track.id, current.clip.id, instrumentId, ignoreWeak, instrumentRange);
+            setProject(r.project);
+            setTranscribing(false);
+            return r.noteCount;
+          }}
+        />
+      )}
+      {current && setProject && (
         <ProcessDialog
           open={processing}
           onClose={() => setProcessing(false)}
@@ -411,6 +438,76 @@ function ClipBox({
     >
       <Waveform clip={clip} peaks={peaks} pps={pps} sampleRate={sampleRate} color={track.color} width={width} />
     </div>
+  );
+}
+
+/** Transcripción de un clip a una pista de partitura (Basic Pitch, local). */
+function TranscribeDialog({
+  open,
+  onClose,
+  onRun,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onRun: (instrumentId: string, ignoreWeak: boolean, instrumentRange: boolean) => Promise<number>;
+}) {
+  const [catalog, setCatalog] = useState<InstrumentView[] | null>(null);
+  const [instrument, setInstrument] = useState("keys.piano");
+  const [ignoreWeak, setIgnoreWeak] = useState(true);
+  const [inRange, setInRange] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  useEffect(() => {
+    if (open && !catalog) api.instrumentCatalog().then(setCatalog).catch(() => setCatalog([]));
+  }, [open, catalog]);
+  const run = async () => {
+    setBusy(true);
+    try {
+      const n = await onRun(instrument, ignoreWeak, inRange);
+      toast(n > 0 ? "success" : "info", n > 0 ? t("transcribe.done", { count: n }) : t("transcribe.none"));
+    } catch (e) {
+      toast("error", errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal open={open} title={t("transcribe.title")} onClose={busy ? () => {} : onClose}>
+      <label className="field">
+        <span>{t("transcribe.instrument")}</span>
+        <select className="select" value={instrument} disabled={busy} onChange={(e) => setInstrument(e.target.value)}>
+          {FAMILIES.map((f) => (
+            <optgroup key={f} label={t(`family.${f}`)}>
+              {(catalog ?? [])
+                .filter((i) => i.family === f)
+                .map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.name}
+                  </option>
+                ))}
+            </optgroup>
+          ))}
+          {!catalog && <option value="keys.piano">{t("common.loading")}</option>}
+        </select>
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={ignoreWeak} disabled={busy} onChange={(e) => setIgnoreWeak(e.target.checked)} />{" "}
+        {t("transcribe.ignore_weak")}
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={inRange} disabled={busy} onChange={(e) => setInRange(e.target.checked)} />{" "}
+        {t("transcribe.in_range")}
+      </label>
+      <p className="small muted">{t("transcribe.note")}</p>
+      <div className="modal-actions">
+        <button className="btn" disabled={busy} onClick={onClose}>
+          {t("common.cancel")}
+        </button>
+        <button className="btn btn-primary" disabled={busy || !catalog} onClick={run}>
+          {busy ? t("transcribe.running") : t("transcribe.run")}
+        </button>
+      </div>
+    </Modal>
   );
 }
 

@@ -271,6 +271,12 @@ export interface Interval {
 
 export type Family = "keyboards" | "strings" | "woodwinds" | "brass" | "percussion" | "voice" | "andean";
 
+export interface TranscriptionResult {
+  project: ProjectView;
+  trackId: string | null;
+  noteCount: number;
+}
+
 export interface InstrumentView {
   id: string;
   name: string;
@@ -346,6 +352,8 @@ export const api = {
   seek: (seconds: number) => invoke<TransportView>("audio_seek", { seconds }),
   transport: () => invoke<TransportView>("audio_transport"),
   importMidi: (path: string) => invoke<ProjectView>("import_midi", { path }),
+  transcribeClip: (trackId: string, clipId: string, instrumentId: string, ignoreWeak: boolean, instrumentRange: boolean) =>
+    invoke<TranscriptionResult>("transcribe_clip", { trackId, clipId, instrumentId, ignoreWeak, instrumentRange }),
   processClip: (trackId: string, clipId: string, mode: "stretch" | "varispeed", tempoRatio: number, semitones: number) =>
     invoke<ProjectView>("process_clip", { trackId, clipId, mode, tempoRatio, semitones }),
   importScore: (path: string) => invoke<ProjectView>("import_score", { path }),

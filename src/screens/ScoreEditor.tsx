@@ -86,7 +86,7 @@ function LyricDialog({
   );
 }
 
-const FAMILIES: Family[] = ["andean", "woodwinds", "brass", "strings", "keyboards", "voice", "percussion"];
+export const FAMILIES: Family[] = ["andean", "woodwinds", "brass", "strings", "keyboards", "voice", "percussion"];
 
 function noteIdFromSvg(id: string | null): string | null {
   // xml:id = n<uuid sin guiones>_<desplazamiento>

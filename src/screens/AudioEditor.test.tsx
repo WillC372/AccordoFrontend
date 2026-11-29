@@ -158,3 +158,44 @@ test("tempo y tono procesa el clip seleccionado", async () => {
   await waitFor(() => expect(setProject).toHaveBeenCalled());
   expect(calls.find((c) => c.cmd === "process_clip")?.args).toEqual({ trackId: "t1", clipId: "c1", mode: "stretch", tempoRatio: 1.25, semitones: -2 });
 });
+
+test("transcribir el clip seleccionado a una pista de partitura", async () => {
+  const user = userEvent.setup();
+  const calls: { cmd: string; args: unknown }[] = [];
+  mockIPC((cmd, args) => {
+    calls.push({ cmd, args });
+    if (cmd === "audio_transport") return { available: true, playing: false, positionSeconds: 0, lengthSeconds: 3, device: null };
+    if (cmd === "asset_peaks") return { sampleRate: SR, framesPerPeak: 256, min: [-60], max: [60] };
+    if (cmd === "instrument_catalog")
+      return [
+        { id: "keys.piano", name: "Piano", family: "keyboards", low: 21, high: 108, notes: "", staves: 2, transposing: false, needsValidation: false },
+        { id: "andean.quena", name: "Quena", family: "andean", low: 67, high: 98, notes: "", staves: 1, transposing: false, needsValidation: true },
+      ];
+    if (cmd === "transcribe_clip") return { project: project(), trackId: "t9", noteCount: 12 };
+    return null;
+  });
+  const setProject = vi.fn();
+  render(
+    <ToastProvider>
+      <TransportProvider>
+        <AudioEditor project={project()} run={vi.fn(async () => {})} setProject={setProject} />
+      </TransportProvider>
+    </ToastProvider>,
+  );
+  await user.click(await screen.findByRole("button", { name: /Clip de Quena/ }));
+  await user.click(screen.getByRole("button", { name: /Transcribir a partitura/ }));
+  const select = await screen.findByLabelText("Escribir para");
+  await waitFor(() => expect(screen.getByRole("option", { name: "Quena" })).toBeInTheDocument());
+  await user.selectOptions(select, "andean.quena");
+  await user.click(screen.getByLabelText(/Ignorar notas débiles/));
+  await user.click(screen.getByRole("button", { name: "Transcribir" }));
+  await waitFor(() => expect(setProject).toHaveBeenCalled());
+  expect(calls.find((c) => c.cmd === "transcribe_clip")?.args).toEqual({
+    trackId: "t1",
+    clipId: "c1",
+    instrumentId: "andean.quena",
+    ignoreWeak: false,
+    instrumentRange: true,
+  });
+  expect(await screen.findByText(/12 notas transcritas/)).toBeInTheDocument();
+});
