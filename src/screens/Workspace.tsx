@@ -270,12 +270,12 @@ function Tracks({ project, run, setProject }: { project: ProjectView; run: Run; 
     const path = await openDialog({
       multiple: false,
       title: t("tracks.import_midi"),
-      filters: [{ name: "MIDI", extensions: ["mid", "midi"] }],
+      filters: [{ name: t("tracks.score_filter"), extensions: ["mid", "midi", "musicxml", "xml", "mxl"] }],
     });
     if (typeof path !== "string") return;
     setImporting(true);
     try {
-      setProject(await api.importMidi(path));
+      setProject(await api.importScore(path));
       toast("info", t("tracks.imported_midi"));
     } catch (e) {
       toast("error", errorMessage(e));
@@ -715,13 +715,15 @@ function Export({ project }: { project: ProjectView }) {
   const [busy, setBusy] = useState<string | null>(null);
   const toast = useToast();
   const hasNotes = project.tracks.some((tr) => tr.noteCount > 0);
+  const hasParts = project.tracks.some((tr) => tr.kind === "instrument");
   const hasSound = hasNotes || project.tracks.some((tr) => tr.clipCount > 0);
 
-  const run = async (kind: "wav" | "midi") => {
+  const run = async (kind: "wav" | "midi" | "musicxml") => {
+    const ext = { wav: "wav", midi: "mid", musicxml: "musicxml" }[kind];
     const path = await saveDialog({
-      title: t(kind === "wav" ? "export.wav" : "export.midi"),
-      defaultPath: `${project.title}.${kind === "wav" ? "wav" : "mid"}`,
-      filters: [kind === "wav" ? { name: "WAV", extensions: ["wav"] } : { name: "MIDI", extensions: ["mid"] }],
+      title: t(`export.${kind}`),
+      defaultPath: `${project.title}.${ext}`,
+      filters: [{ name: kind.toUpperCase(), extensions: [ext] }],
     });
     if (!path) return;
     setBusy(kind);
@@ -729,9 +731,12 @@ function Export({ project }: { project: ProjectView }) {
       if (kind === "wav") {
         const secs = await api.exportWav(path);
         toast("success", t("export.done_wav", { seconds: secs.toFixed(1) }));
-      } else {
+      } else if (kind === "midi") {
         await api.exportMidi(path);
         toast("success", t("export.done_midi"));
+      } else {
+        await api.exportMusicXml(path);
+        toast("success", t("export.done_musicxml"));
       }
     } catch (e) {
       toast("error", errorMessage(e));
@@ -751,6 +756,9 @@ function Export({ project }: { project: ProjectView }) {
         </button>
         <button className="btn" disabled={!hasNotes || busy !== null} onClick={() => run("midi")}>
           {busy === "midi" ? t("export.working") : t("export.midi")}
+        </button>
+        <button className="btn" disabled={!hasParts || busy !== null} onClick={() => run("musicxml")}>
+          {busy === "musicxml" ? t("export.working") : t("export.musicxml")}
         </button>
       </div>
       <p className="small muted">{t("export.notes")}</p>
