@@ -167,3 +167,23 @@ test("cambiar de instrumento recomienda la octava con menos notas fuera de regis
   await user.click(screen.getByRole("button", { name: "Cambiar" }));
   await waitFor(() => expect(calls.find((c) => c.cmd === "change_instrument")?.args).toEqual({ trackId: "t1", instrumentId: "andean.quena", octaves: 1 }));
 });
+
+test("marcas: articulación, dinámica y letra sobre la nota seleccionada", async () => {
+  const user = userEvent.setup();
+  const second: NoteEvent = { ...NOTE, id: "1f8fad5b-d9cb-469f-a165-70867728950e", start: 960 };
+  const { sent } = setup([NOTE, second]);
+  await user.click(await screen.findByText("nota"));
+  await user.click(screen.getByRole("button", { name: "Staccato" }));
+  expect(sent[0]).toMatchObject({ type: "replace_note", note: { id: NOTE.id, articulations: ["staccato"] } });
+  await user.selectOptions(screen.getByLabelText("Dinámica"), "mf");
+  expect(sent[1]).toMatchObject({ type: "replace_note", note: { dynamic: "mf" } });
+  // Con el foco en el selector el atajo no actúa; se suelta el foco como haría el usuario.
+  (document.activeElement as HTMLElement).blur();
+  await user.keyboard("l");
+  const input = await screen.findByLabelText("Sílaba de la nota seleccionada");
+  await user.type(input, "Huay{Enter}");
+  expect(sent[2]).toMatchObject({ type: "replace_note", note: { id: NOTE.id, lyric: "Huay" } });
+  // Enter pasó a la nota siguiente: la siguiente sílaba va a esa nota.
+  await user.type(screen.getByLabelText("Sílaba de la nota seleccionada"), "no{Enter}");
+  expect(sent[3]).toMatchObject({ type: "replace_note", note: { id: second.id, lyric: "no" } });
+});

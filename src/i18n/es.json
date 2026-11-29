@@ -312,5 +312,19 @@
   "cmd.process_clip": "cambiar tempo o tono",
   "error.audio.empty_clip": "El clip no tiene audio.",
   "error.audio.invalid_mode": "Modo de procesamiento no válido.",
-  "error.audio.resample": "Valores fuera de rango (tempo 25–400 %, tono ±24 semitonos)."
+  "error.audio.resample": "Valores fuera de rango (tempo 25–400 %, tono ±24 semitonos).",
+  "marks.toolbar": "Marcas de la nota seleccionada",
+  "marks.title": "Marcas:",
+  "marks.staccato": "Staccato",
+  "marks.accent": "Acento",
+  "marks.tenuto": "Tenuto",
+  "marks.marcato": "Marcato",
+  "marks.fermata": "Calderón",
+  "marks.dynamic": "Dinámica",
+  "marks.no_dynamic": "Sin dinámica",
+  "marks.lyric": "Letra… (L)",
+  "marks.lyric_title": "Letra",
+  "marks.lyric_label": "Sílaba de la nota seleccionada",
+  "marks.lyric_hint": "Enter guarda y pasa a la nota siguiente, para escribir la letra sílaba por sílaba. Deja el campo vacío para quitarla.",
+  "marks.lyric_next": "Guardar y siguiente"
 }

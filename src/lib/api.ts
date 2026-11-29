@@ -214,7 +214,13 @@ export interface NoteEvent {
   tie_to_next: boolean;
   status: "manual" | "automatic" | "corrected" | "validated";
   confidence: number | null;
+  articulations?: Articulation[];
+  dynamic?: Dynamic | null;
+  lyric?: string | null;
 }
+
+export type Articulation = "staccato" | "accent" | "tenuto" | "marcato" | "fermata";
+export type Dynamic = "ppp" | "pp" | "p" | "mp" | "mf" | "f" | "ff" | "fff" | "sfz";
 
 export interface Interval {
   steps: number;

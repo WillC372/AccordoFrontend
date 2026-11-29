@@ -987,3 +987,14 @@ dialog.modal::backdrop {
   align-items: center;
   gap: var(--space-2);
 }
+
+.marks-toolbar {
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+}
+
+.mark-glyph {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}

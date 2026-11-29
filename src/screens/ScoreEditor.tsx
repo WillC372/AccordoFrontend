@@ -11,6 +11,8 @@ import {
   type ScoreView,
   type SpelledPitch,
   type StepName,
+  type Articulation,
+  type Dynamic,
 } from "../lib/api";
 import { errorMessage, t } from "../i18n";
 import { inverse, midi, nameEs, nearestPitch, stepBy, transpose } from "../lib/pitch";
@@ -28,6 +30,61 @@ export const DURATIONS = [
   { key: "3", ticks: 480, label: "score.dur_eighth" },
   { key: "2", ticks: 240, label: "score.dur_sixteenth" },
 ] as const;
+
+const ARTICULATIONS: [Articulation, string][] = [
+  ["staccato", "·"],
+  ["accent", ">"],
+  ["tenuto", "–"],
+  ["marcato", "^"],
+  ["fermata", "𝄐"],
+];
+const DYNAMICS: Dynamic[] = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff", "sfz"];
+
+/** Escritura de letra: Enter guarda y pasa a la nota siguiente; Esc cierra. */
+function LyricDialog({
+  open,
+  initial,
+  noteKey,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  initial: string;
+  noteKey: string;
+  onClose: () => void;
+  onSubmit: (text: string, advance: boolean) => void;
+}) {
+  const [text, setText] = useState(initial);
+  useEffect(() => setText(initial), [initial, noteKey]);
+  return (
+    <Modal open={open} title={t("marks.lyric_title")} onClose={onClose}>
+      <form
+        style={{ display: "contents" }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSubmit(text, true);
+        }}
+      >
+        <label className="field">
+          <span>{t("marks.lyric_label")}</span>
+          <input className="input" autoFocus value={text} maxLength={40} onChange={(e) => setText(e.target.value)} />
+        </label>
+        <p className="small muted">{t("marks.lyric_hint")}</p>
+        <div className="modal-actions">
+          <button type="button" className="btn" onClick={onClose}>
+            {t("common.close")}
+          </button>
+          <button type="button" className="btn" onClick={() => onSubmit(text, false)}>
+            {t("common.apply")}
+          </button>
+          <button type="submit" className="btn btn-primary">
+            {t("marks.lyric_next")}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
 const FAMILIES: Family[] = ["andean", "woodwinds", "brass", "strings", "keyboards", "voice", "percussion"];
 
@@ -199,6 +256,22 @@ export function ScoreEditor({
     [selectedNote, trackId, score, concert, written, run],
   );
 
+  const updateSelected = useCallback(
+    (patch: Partial<NoteEvent>) => {
+      if (!selectedNote || !trackId) return;
+      run({ type: "replace_note", track: trackId, note: { ...selectedNote, ...patch } });
+    },
+    [selectedNote, trackId, run],
+  );
+
+  const toggleArticulation = (a: Articulation) => {
+    if (!selectedNote) return;
+    const current = selectedNote.articulations ?? [];
+    updateSelected({ articulations: current.includes(a) ? current.filter((x) => x !== a) : [...current, a] });
+  };
+
+  const [lyricOpen, setLyricOpen] = useState(false);
+
   const selectNeighbour = useCallback(
     (dir: 1 | -1) => {
       if (notes.length === 0) {
@@ -222,7 +295,7 @@ export function ScoreEditor({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
-      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || adding || changing || target || !score) return;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || adding || changing || target || lyricOpen || !score) return;
       const key = e.key;
       const letter = key.toUpperCase();
       if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[A-G]$/.test(letter) && key.length === 1) {
@@ -251,13 +324,16 @@ export function ScoreEditor({
         e.preventDefault();
         run({ type: "remove_note", track: trackId, note_id: selectedNote.id });
         setSelected(null);
+      } else if (key.toLowerCase() === "l" && selectedNote && !e.ctrlKey) {
+        e.preventDefault();
+        setLyricOpen(true);
       } else if (key === "Escape") {
         setSelected(null);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [score, adding, changing, target, insert, cursor, step, selectedNote, changePitch, selectNeighbour, trackId, run]);
+  }, [score, adding, changing, target, lyricOpen, insert, cursor, step, selectedNote, changePitch, selectNeighbour, trackId, run]);
 
   const onScoreClick = (e: React.MouseEvent) => {
     const root = container.current;
@@ -380,6 +456,45 @@ export function ScoreEditor({
         </span>
       </div>
 
+      {score && (
+        <div className="score-toolbar marks-toolbar" role="toolbar" aria-label={t("marks.toolbar")}>
+          <span className="small muted">{t("marks.title")}</span>
+          {ARTICULATIONS.map(([a, glyph]) => (
+            <button
+              key={a}
+              className={`btn icon-btn toggle ${selectedNote?.articulations?.includes(a) ? "on" : ""}`}
+              aria-pressed={!!selectedNote?.articulations?.includes(a)}
+              disabled={!selectedNote}
+              title={t(`marks.${a}`)}
+              aria-label={t(`marks.${a}`)}
+              onClick={() => toggleArticulation(a)}
+            >
+              <span className="mark-glyph">{glyph}</span>
+            </button>
+          ))}
+          <label className="field-inline">
+            <span className="visually-hidden">{t("marks.dynamic")}</span>
+            <select
+              className="select"
+              aria-label={t("marks.dynamic")}
+              disabled={!selectedNote}
+              value={selectedNote?.dynamic ?? ""}
+              onChange={(e) => updateSelected({ dynamic: (e.target.value || null) as Dynamic | null })}
+            >
+              <option value="">{t("marks.no_dynamic")}</option>
+              {DYNAMICS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="btn" disabled={!selectedNote} onClick={() => setLyricOpen(true)} title="L">
+            {t("marks.lyric")}
+          </button>
+        </div>
+      )}
+
       {tracks.length === 0 ? (
         <div className="empty" style={{ margin: 24 }}>
           <Music size={24} />
@@ -405,6 +520,17 @@ export function ScoreEditor({
       )}
 
       <InstrumentPicker open={adding} onClose={() => setAdding(false)} onPick={addInstrument} />
+      <LyricDialog
+        open={lyricOpen && !!selectedNote}
+        initial={selectedNote?.lyric ?? ""}
+        noteKey={selectedNote?.id ?? ""}
+        onClose={() => setLyricOpen(false)}
+        onSubmit={(text, advance) => {
+          updateSelected({ lyric: text.trim() || null });
+          if (advance) selectNeighbour(1);
+          else setLyricOpen(false);
+        }}
+      />
       <InstrumentPicker
         open={changing}
         onClose={() => setChanging(false)}
