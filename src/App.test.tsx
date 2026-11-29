@@ -1,0 +1,135 @@
+// Pruebas de interfaz. El núcleo Rust se SIMULA con mockIPC: aquí se verifica
+// el comportamiento de la UI y el contrato de llamadas, no la persistencia
+// (que se prueba en Rust: crates/accordo-store y src-tauri/src/session.rs).
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { App } from "./App";
+import { ToastProvider } from "./components/Toasts";
+import type { ProjectView, RecentProject } from "./lib/api";
+
+function baseProject(): ProjectView {
+  return {
+    id: "p1",
+    path: "C:\\Música\\Huayno.accordo",
+    title: "Huayno",
+    description: "",
+    createdMs: 0,
+    modifiedMs: 0,
+    dirty: false,
+    canUndo: false,
+    canRedo: false,
+    undoLabel: null,
+    tempoBpm: 120,
+    tempoChanges: 1,
+    meter: [4, 4],
+    keyFifths: 0,
+    keyMode: "Major",
+    keyTonic: "Do",
+    tracks: [],
+    contributors: [],
+    rights: [],
+    missingMedia: [],
+  };
+}
+
+interface Call {
+  cmd: string;
+  args: Record<string, unknown>;
+}
+
+function setup(recent: RecentProject[] = []) {
+  const calls: Call[] = [];
+  let project = baseProject();
+  mockIPC((cmd, args) => {
+    calls.push({ cmd, args: (args ?? {}) as Record<string, unknown> });
+    switch (cmd) {
+      case "app_info":
+        return { version: "0.1.0", os: "windows", arch: "x86_64" };
+      case "current_project":
+        return null;
+      case "recent_projects":
+        return recent;
+      case "open_project":
+        return { project, recoveryAvailable: false, recoveryWrittenMs: null };
+      case "list_versions":
+        return [];
+      case "export_check":
+        return { decision: "blocked", reasons: ["rights.unknown_origin_blocks_distribution"] };
+      case "execute": {
+        const c = (args as { command: { type: string; bpm?: number } }).command;
+        if (c.type === "set_tempo") project = { ...project, tempoBpm: c.bpm!, dirty: true, canUndo: true, undoLabel: "cmd.set_tempo" };
+        return project;
+      }
+      case "undo":
+        project = { ...project, tempoBpm: 120, dirty: false, canUndo: false, canRedo: true, undoLabel: null };
+        return project;
+      case "save_project":
+        project = { ...project, dirty: false };
+        return project;
+      default:
+        return null;
+    }
+  });
+  return calls;
+}
+
+const renderApp = () =>
+  render(
+    <ToastProvider>
+      <App />
+    </ToastProvider>,
+  );
+
+afterEach(() => clearMocks());
+
+test("muestra el estado vacío de proyectos recientes", async () => {
+  setup();
+  renderApp();
+  expect(await screen.findByText("Aún no hay proyectos")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Crear proyecto/ })).toBeEnabled();
+  expect(screen.getByText("ACCORDO v0.1.0")).toBeInTheDocument();
+});
+
+test("un proyecto reciente inexistente aparece marcado y deshabilitado", async () => {
+  setup([
+    { path: "/a/Uno.accordo", title: "Uno", openedMs: 0, missing: false },
+    { path: "/a/Dos.accordo", title: "Dos", openedMs: 0, missing: true },
+  ]);
+  renderApp();
+  const missing = await screen.findByRole("button", { name: /^Dos/ });
+  expect(missing).toBeDisabled();
+  expect(within(missing).getByText("No encontrado")).toBeInTheDocument();
+});
+
+test("abrir, cambiar tempo, deshacer y guardar llaman al núcleo", async () => {
+  const user = userEvent.setup();
+  const calls = setup([{ path: "/a/Huayno.accordo", title: "Huayno", openedMs: 0, missing: false }]);
+  renderApp();
+  await user.click(await screen.findByRole("button", { name: /^Huayno/ }));
+  expect(await screen.findByRole("heading", { name: "Huayno", level: 1 })).toBeInTheDocument();
+  expect(calls.find((c) => c.cmd === "open_project")?.args).toEqual({ path: "/a/Huayno.accordo" });
+
+  const tempo = screen.getByLabelText("Tempo inicial");
+  await user.clear(tempo);
+  await user.type(tempo, "96{Enter}");
+  await waitFor(() => expect(screen.getByText("Cambios sin guardar")).toBeInTheDocument());
+  const exec = calls.find((c) => c.cmd === "execute");
+  expect(exec?.args).toEqual({ command: { type: "set_tempo", at: 0, bpm: 96 } });
+
+  await user.click(screen.getByRole("button", { name: /Deshacer/ }));
+  await waitFor(() => expect(screen.getByLabelText("Tempo inicial")).toHaveValue("120"));
+  expect(screen.getByRole("button", { name: "Rehacer" })).toBeEnabled();
+
+  await user.keyboard("{Control>}s{/Control}");
+  await waitFor(() => expect(calls.some((c) => c.cmd === "save_project")).toBe(true));
+});
+
+test("la evaluación de derechos muestra el bloqueo y su motivo", async () => {
+  const user = userEvent.setup();
+  setup([{ path: "/a/Huayno.accordo", title: "Huayno", openedMs: 0, missing: false }]);
+  renderApp();
+  await user.click(await screen.findByRole("button", { name: /^Huayno/ }));
+  expect(await screen.findAllByText("Bloqueado hasta clasificar")).toHaveLength(2);
+  expect(screen.getAllByText("No se puede distribuir material de procedencia desconocida.").length).toBeGreaterThan(0);
+});

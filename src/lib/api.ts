@@ -1,0 +1,168 @@
+// Contrato IPC con el núcleo Rust (apps/desktop/src-tauri/src/lib.rs).
+// Los tipos reflejan la serialización serde del backend.
+import { invoke } from "@tauri-apps/api/core";
+
+export type Mode = "Major" | "Minor" | "Dorian" | "Phrygian" | "Lydian" | "Mixolydian" | "Locrian";
+export type TrackKind = "audio" | "instrument";
+export type Role =
+  | "Composer"
+  | "Lyricist"
+  | "Arranger"
+  | "Transcriber"
+  | "Performer"
+  | "Producer"
+  | "Editor"
+  | "AiModel";
+export type RightsLayer =
+  | "Composition"
+  | "Lyrics"
+  | "Arrangement"
+  | "Performance"
+  | "Recording"
+  | "Samples"
+  | "Edition"
+  | "AiContent";
+
+export type RightsStatus =
+  | { kind: "original" }
+  | { kind: "public_domain" }
+  | { kind: "open_license"; spdx: string }
+  | { kind: "protected"; permission: string | null }
+  | { kind: "unknown" }
+  | { kind: "ai_generated"; model: string; output_license: string | null };
+
+export type RightsSubject = { kind: "project" } | { kind: "asset"; id: string } | { kind: "track"; id: string };
+
+export interface Contributor {
+  id: string;
+  name: string;
+  role: Role;
+  declared_by_user: boolean;
+}
+
+export interface RightsRecord {
+  id: string;
+  subject: RightsSubject;
+  layer: RightsLayer;
+  status: RightsStatus;
+  attribution: string | null;
+  source: string | null;
+  notes: string | null;
+}
+
+export interface TrackView {
+  id: string;
+  name: string;
+  kind: TrackKind;
+  color: number;
+  volumeDb: number;
+  pan: number;
+  mute: boolean;
+  solo: boolean;
+  instrumentId: string | null;
+  noteCount: number;
+  clipCount: number;
+}
+
+export interface ProjectView {
+  id: string;
+  path: string;
+  title: string;
+  description: string;
+  createdMs: number;
+  modifiedMs: number;
+  dirty: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  undoLabel: string | null;
+  tempoBpm: number;
+  tempoChanges: number;
+  meter: [number, number];
+  keyFifths: number;
+  keyMode: Mode;
+  keyTonic: string;
+  tracks: TrackView[];
+  contributors: Contributor[];
+  rights: RightsRecord[];
+  missingMedia: string[];
+}
+
+export interface OpenResult {
+  project: ProjectView;
+  recoveryAvailable: boolean;
+  recoveryWrittenMs: number | null;
+}
+
+export interface RecentProject {
+  path: string;
+  title: string;
+  openedMs: number;
+  missing: boolean;
+}
+
+export interface VersionInfo {
+  id: string;
+  parent_id: string | null;
+  name: string;
+  author: string;
+  created_ms: number;
+}
+
+export type ExportPurpose = "Private" | "Distribution";
+export type ExportDecision =
+  | { decision: "allowed" }
+  | { decision: "allowed_with_warnings"; reasons: string[] }
+  | { decision: "requires_confirmation"; reasons: string[] }
+  | { decision: "blocked"; reasons: string[] };
+
+export interface ApiError {
+  code: string;
+  message: string;
+}
+
+export function isApiError(e: unknown): e is ApiError {
+  return typeof e === "object" && e !== null && "code" in e && "message" in e;
+}
+
+/** Comandos del dominio (ver crates/accordo-domain/src/command.rs). */
+export type DomainCommand =
+  | { type: "set_title"; title: string }
+  | { type: "set_description"; description: string }
+  | { type: "set_tempo"; at: number; bpm: number }
+  | { type: "set_meter"; bar: number; signature: { numerator: number; denominator: number } }
+  | { type: "set_key"; change: { at: number; key: { fifths: number; mode: Mode }; confidence: number | null } }
+  | { type: "add_contributor"; contributor: Contributor }
+  | { type: "remove_contributor"; id: string }
+  | { type: "add_rights"; record: RightsRecord }
+  | { type: "remove_rights"; id: string };
+
+export interface AppInfo {
+  version: string;
+  os: string;
+  arch: string;
+}
+
+export const api = {
+  appInfo: () => invoke<AppInfo>("app_info"),
+  createProject: (parentDir: string, title: string) =>
+    invoke<ProjectView>("create_project", { parentDir, title }),
+  openProject: (path: string) => invoke<OpenResult>("open_project", { path }),
+  applyRecovery: () => invoke<ProjectView>("apply_recovery"),
+  discardRecovery: () => invoke<void>("discard_recovery"),
+  closeProject: () => invoke<void>("close_project"),
+  currentProject: () => invoke<ProjectView | null>("current_project"),
+  execute: (command: DomainCommand) => invoke<ProjectView>("execute", { command }),
+  undo: () => invoke<ProjectView>("undo"),
+  redo: () => invoke<ProjectView>("redo"),
+  save: () => invoke<ProjectView>("save_project"),
+  createVersion: (name: string) => invoke<VersionInfo>("create_version", { name }),
+  listVersions: () => invoke<VersionInfo[]>("list_versions"),
+  restoreVersion: (id: string) => invoke<ProjectView>("restore_version", { id }),
+  exportCheck: (purpose: ExportPurpose) => invoke<ExportDecision>("export_check", { purpose }),
+  recentProjects: () => invoke<RecentProject[]>("recent_projects"),
+  forgetRecent: (path: string) => invoke<void>("forget_recent", { path }),
+};
+
+export function newId(): string {
+  return crypto.randomUUID();
+}

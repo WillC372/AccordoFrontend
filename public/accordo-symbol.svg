@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ACCORDO">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#EAD3A2"/>
+      <stop offset="0.55" stop-color="#C9A96A"/>
+      <stop offset="1" stop-color="#8E6C32"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#0B0B0D"/>
+  <circle cx="256" cy="256" r="176" fill="none" stroke="url(#gold)" stroke-width="12" opacity="0.5"/>
+  <g fill="none" stroke="url(#gold)" stroke-width="30" stroke-linecap="round">
+    <path d="M104 256 C 168 128, 216 128, 256 256 S 344 384, 408 256"/>
+    <path d="M104 256 C 168 384, 216 384, 256 256 S 344 128, 408 256" opacity="0.82"/>
+  </g>
+  <circle cx="256" cy="256" r="20" fill="#F2EDE3"/>
+</svg>
