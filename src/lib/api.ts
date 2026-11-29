@@ -266,6 +266,7 @@ export interface NoteEvent {
   articulations?: Articulation[];
   dynamic?: Dynamic | null;
   lyric?: string | null;
+  slur_to?: string | null;
 }
 
 export type Articulation = "staccato" | "accent" | "tenuto" | "marcato" | "fermata";

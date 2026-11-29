@@ -271,6 +271,18 @@ export function ScoreEditor({
   };
 
   const [lyricOpen, setLyricOpen] = useState(false);
+  /** Nota inicial de una ligadura de expresión a la espera de su nota final. */
+  const [slurFrom, setSlurFrom] = useState<string | null>(null);
+
+  const toggleSlur = () => {
+    if (!selectedNote) return;
+    if (selectedNote.slur_to) {
+      updateSelected({ slur_to: null });
+      setSlurFrom(null);
+    } else {
+      setSlurFrom((cur) => (cur ? null : selectedNote.id));
+    }
+  };
 
   const selectNeighbour = useCallback(
     (dir: 1 | -1) => {
@@ -324,16 +336,20 @@ export function ScoreEditor({
         e.preventDefault();
         run({ type: "remove_note", track: trackId, note_id: selectedNote.id });
         setSelected(null);
+      } else if (key.toLowerCase() === "s" && selectedNote && !e.ctrlKey) {
+        e.preventDefault();
+        toggleSlur();
       } else if (key.toLowerCase() === "l" && selectedNote && !e.ctrlKey) {
         e.preventDefault();
         setLyricOpen(true);
       } else if (key === "Escape") {
+        setSlurFrom(null);
         setSelected(null);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [score, adding, changing, target, lyricOpen, insert, cursor, step, selectedNote, changePitch, selectNeighbour, trackId, run]);
+  }, [score, adding, changing, target, lyricOpen, slurFrom, insert, cursor, step, selectedNote, changePitch, selectNeighbour, trackId, run]);
 
   const onScoreClick = (e: React.MouseEvent) => {
     const root = container.current;
@@ -343,6 +359,15 @@ export function ScoreEditor({
       if (el.classList?.contains("note")) {
         const id = noteIdFromSvg(svgId(el));
         const n = notes.find((x) => x.id === id);
+        if (n && slurFrom) {
+          const from = notes.find((x) => x.id === slurFrom);
+          setSlurFrom(null);
+          if (from && trackId && n.start > from.start) {
+            run({ type: "replace_note", track: trackId, note: { ...from, slur_to: n.id } });
+          } else {
+            toast("error", t("marks.slur_invalid"));
+          }
+        }
         if (n) {
           setSelected(n.id);
           setCursor(n.start);
@@ -489,6 +514,16 @@ export function ScoreEditor({
               ))}
             </select>
           </label>
+          <button
+            className={`btn toggle ${selectedNote?.slur_to || slurFrom ? "on" : ""}`}
+            aria-pressed={!!(selectedNote?.slur_to || slurFrom)}
+            disabled={!selectedNote}
+            onClick={toggleSlur}
+            title="S"
+          >
+            {t(selectedNote?.slur_to ? "marks.slur_remove" : "marks.slur")}
+          </button>
+          {slurFrom && <span className="small muted" role="status">{t("marks.slur_pick")}</span>}
           <button className="btn" disabled={!selectedNote} onClick={() => setLyricOpen(true)} title="L">
             {t("marks.lyric")}
           </button>

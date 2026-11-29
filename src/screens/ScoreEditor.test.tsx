@@ -187,3 +187,45 @@ test("marcas: articulación, dinámica y letra sobre la nota seleccionada", asyn
   await user.type(screen.getByLabelText("Sílaba de la nota seleccionada"), "no{Enter}");
   expect(sent[3]).toMatchObject({ type: "replace_note", note: { id: second.id, lyric: "no" } });
 });
+
+test("ligadura de expresión: botón o S y clic en la nota final; Esc cancela", async () => {
+  const user = userEvent.setup();
+  const second: NoteEvent = { ...NOTE, id: "1f8fad5b-d9cb-469f-a165-70867728950e", start: 960 };
+  const { sent } = setup([NOTE, second]);
+  await user.click(await screen.findByText("nota"));
+  await user.click(screen.getByRole("button", { name: /Ligadura de expresión/ }));
+  expect(screen.getByText(/nota donde termina/)).toBeInTheDocument();
+  // Esc cancela; se vuelve a activar con la tecla S.
+  await user.keyboard("{Escape}");
+  expect(screen.queryByText(/nota donde termina/)).not.toBeInTheDocument();
+  await user.click(screen.getByText("nota"));
+  await user.keyboard("s");
+  // El mock dibuja una sola nota: se simula el clic final eligiendo la segunda por su id.
+  const el = document.querySelector(".note") as HTMLElement;
+  el.setAttribute("data-id", `n${second.id.replace(/-/g, "")}_0`);
+  await user.click(screen.getByText("nota"));
+  expect(sent.at(-1)).toMatchObject({ type: "replace_note", note: { id: NOTE.id, slur_to: second.id } });
+});
+
+test("una ligadura hacia una nota anterior se rechaza", async () => {
+  const user = userEvent.setup();
+  const first: NoteEvent = { ...NOTE, id: "1f8fad5b-d9cb-469f-a165-70867728950e", start: 0 };
+  const later: NoteEvent = { ...NOTE, start: 960 };
+  const { sent } = setup([first, later]);
+  await user.click(await screen.findByText("nota"));
+  await user.keyboard("s");
+  const el = document.querySelector(".note") as HTMLElement;
+  el.setAttribute("data-id", `n${first.id.replace(/-/g, "")}_0`);
+  await user.click(screen.getByText("nota"));
+  expect(sent.some((c) => c.type === "replace_note")).toBe(false);
+  expect(await screen.findByText(/debe terminar en una nota posterior/)).toBeInTheDocument();
+});
+
+test("quitar una ligadura de expresión existente", async () => {
+  const user = userEvent.setup();
+  const second: NoteEvent = { ...NOTE, id: "1f8fad5b-d9cb-469f-a165-70867728950e", start: 960 };
+  const { sent } = setup([{ ...NOTE, slur_to: second.id }, second]);
+  await user.click(await screen.findByText("nota"));
+  await user.click(screen.getByRole("button", { name: /Quitar ligadura/ }));
+  expect(sent.at(-1)).toMatchObject({ type: "replace_note", note: { id: NOTE.id, slur_to: null } });
+});

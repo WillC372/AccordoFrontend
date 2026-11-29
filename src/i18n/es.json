@@ -325,7 +325,7 @@
   "marks.lyric": "Letra… (L)",
   "marks.lyric_title": "Letra",
   "marks.lyric_label": "Sílaba de la nota seleccionada",
-  "marks.lyric_hint": "Enter guarda y pasa a la nota siguiente, para escribir la letra sílaba por sílaba. Deja el campo vacío para quitarla.",
+  "marks.lyric_hint": "Enter guarda y pasa a la nota siguiente, para escribir la letra sílaba por sílaba. Termina la sílaba con un guion si la palabra continúa (Can- ta- ré). Deja el campo vacío para quitarla.",
   "marks.lyric_next": "Guardar y siguiente",
   "nav.learn": "Aprender",
   "learn.title": "Aprender",
@@ -395,5 +395,9 @@
   "record.stop": "Detener",
   "record.cancel": "Descartar la toma",
   "record.done": "Toma añadida como pista nueva. Clasifica sus derechos en el panel Derechos.",
-  "cmd.record": "grabar audio"
+  "cmd.record": "grabar audio",
+  "marks.slur": "Ligadura de expresión (S)",
+  "marks.slur_remove": "Quitar ligadura (S)",
+  "marks.slur_pick": "Haz clic en la nota donde termina la ligadura (Esc cancela).",
+  "marks.slur_invalid": "La ligadura debe terminar en una nota posterior de la misma parte."
 }
