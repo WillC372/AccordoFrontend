@@ -59,3 +59,10 @@ const ACC: Record<number, string> = { [-2]: "𝄫", [-1]: "♭", 0: "", 1: "♯"
 export function nameEs(p: SpelledPitch): string {
   return `${NAMES_ES[p.step]}${ACC[p.alter] ?? ""}${p.octave}`;
 }
+
+const SHARP_NAMES = ["Do", "Do♯", "Re", "Re♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "La♯", "Si"];
+
+/** Nombre de una altura MIDI sonora (con sostenidos; octava científica, Do4 = 60). */
+export function midiNameEs(m: number): string {
+  return `${SHARP_NAMES[((m % 12) + 12) % 12]}${Math.floor(m / 12) - 1}`;
+}

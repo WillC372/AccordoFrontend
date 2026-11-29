@@ -186,6 +186,48 @@ export function clipPayload(c: ClipView): ClipPayload {
   };
 }
 
+export interface Passage {
+  start: number;
+  end: number;
+  startSeconds: number;
+  firstBar: number;
+  lastBar: number;
+  notesPerSecond: number;
+}
+
+export interface Difficulty {
+  level: number;
+  score: number;
+  density: number;
+  leaps: number;
+  register: number;
+  span: number;
+}
+
+export type Recommendation =
+  | { code: "out_of_range"; count: number }
+  | { code: "slow_practice"; bpm: number; original_bpm: number }
+  | { code: "isolate_passage"; first_bar: number; last_bar: number }
+  | { code: "leaps"; largest: number; over_octave: number }
+  | { code: "extreme_register"; percent: number }
+  | { code: "unvalidated_instrument" };
+
+export interface PracticeReport {
+  noteCount: number;
+  durationSeconds: number;
+  lowest: number | null;
+  highest: number | null;
+  tessitura: [number, number] | null;
+  instrumentRange: [number, number] | null;
+  outOfRange: string[];
+  averageNps: number;
+  hardestPassage: Passage | null;
+  largestLeap: number;
+  leapsOverOctave: number;
+  difficulty: Difficulty | null;
+  recommendations: Recommendation[];
+}
+
 export interface TransportView {
   available: boolean;
   playing: boolean;
@@ -317,6 +359,7 @@ export const api = {
   instrumentCatalog: () => invoke<InstrumentView[]>("instrument_catalog"),
   addInstrumentTrack: (instrumentId: string) => invoke<ProjectView>("add_instrument_track", { instrumentId }),
   scoreView: (trackId: string) => invoke<ScoreView>("score_view", { trackId }),
+  practiceReport: (trackId: string) => invoke<PracticeReport>("practice_report", { trackId }),
   assetPeaks: (assetId: string) => invoke<PeaksView>("asset_peaks", { assetId }),
   recentProjects: () => invoke<RecentProject[]>("recent_projects"),
   forgetRecent: (path: string) => invoke<void>("forget_recent", { path }),

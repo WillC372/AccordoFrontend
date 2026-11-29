@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AudioWaveform, FileMusic, FolderKanban, Home, Moon, Sun } from "lucide-react";
+import { AudioWaveform, FileMusic, FolderKanban, GraduationCap, Home, Moon, Sun } from "lucide-react";
 import { api, type ProjectView } from "./lib/api";
 import { errorMessage, formatDate, t } from "./i18n";
 import { AccordoSymbol } from "./components/Logo";
@@ -10,7 +10,7 @@ import { Welcome } from "./screens/Welcome";
 import { Workspace } from "./screens/Workspace";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
-type Screen = "home" | "project" | "audio" | "score";
+type Screen = "home" | "project" | "audio" | "score" | "learn";
 
 export function App() {
   const [project, setProject] = useState<ProjectView | null>(null);
@@ -152,6 +152,15 @@ export function App() {
               <FileMusic size={16} /> {t("nav.score")}
             </button>
           )}
+          {project && (
+            <button
+              className="nav-item"
+              aria-current={screen === "learn" ? "page" : undefined}
+              onClick={() => setScreen("learn")}
+            >
+              <GraduationCap size={16} /> {t("nav.learn")}
+            </button>
+          )}
         </nav>
         <div className="sidebar-footer">
           <button className="nav-item" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
@@ -167,7 +176,7 @@ export function App() {
             project={project}
             setProject={setProject}
             onClose={closeProject}
-            view={screen === "audio" ? "audio" : screen === "score" ? "score" : "overview"}
+            view={screen === "project" ? "overview" : screen}
           />
         ) : (
           <Welcome

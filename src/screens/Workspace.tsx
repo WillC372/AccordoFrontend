@@ -38,10 +38,11 @@ import { Transport, useTransport } from "../components/Transport";
 import { AudioEditor } from "./AudioEditor";
 import { AnalysisDialog, TransposeDialog } from "../components/ProjectTools";
 import { ScoreEditor } from "./ScoreEditor";
+import { Learn } from "./Learn";
 
 type Run = (cmd: DomainCommand) => Promise<void>;
 
-export type WorkspaceView = "overview" | "audio" | "score";
+export type WorkspaceView = "overview" | "audio" | "score" | "learn";
 
 export function Workspace({
   project,
@@ -133,6 +134,8 @@ export function Workspace({
         <AudioEditor project={project} run={run} setProject={setProject} />
       ) : view === "score" ? (
         <ScoreEditor project={project} run={run} setProject={setProject} />
+      ) : view === "learn" ? (
+        <Learn project={project} />
       ) : (
         <div className="workspace-body">
           <MusicalProperties project={project} run={run} setProject={setProject} />
