@@ -130,7 +130,7 @@ export function Workspace({
       )}
 
       {view === "audio" ? (
-        <AudioEditor project={project} run={run} />
+        <AudioEditor project={project} run={run} setProject={setProject} />
       ) : view === "score" ? (
         <ScoreEditor project={project} run={run} setProject={setProject} />
       ) : (

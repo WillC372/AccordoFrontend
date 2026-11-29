@@ -128,3 +128,33 @@ test("clic en la regla mueve el cursor", async () => {
   await waitFor(() => expect(calls.some((c) => c.startsWith("audio_seek") && c.includes('"seconds":2.5'))).toBe(true));
   expect(LABEL_WIDTH).toBe(200);
 });
+
+test("tempo y tono procesa el clip seleccionado", async () => {
+  const user = userEvent.setup();
+  const calls: { cmd: string; args: unknown }[] = [];
+  mockIPC((cmd, args) => {
+    calls.push({ cmd, args });
+    if (cmd === "audio_transport") return { available: true, playing: false, positionSeconds: 0, lengthSeconds: 3, device: null };
+    if (cmd === "asset_peaks") return { sampleRate: SR, framesPerPeak: 256, min: [-60], max: [60] };
+    if (cmd === "process_clip") return project();
+    return null;
+  });
+  const setProject = vi.fn();
+  render(
+    <ToastProvider>
+      <TransportProvider>
+        <AudioEditor project={project()} run={vi.fn(async () => {})} setProject={setProject} />
+      </TransportProvider>
+    </ToastProvider>,
+  );
+  await user.click(await screen.findByRole("button", { name: /Clip de Quena/ }));
+  await user.click(screen.getByRole("button", { name: /Tempo y tono/ }));
+  const tempo = await screen.findByLabelText("Tempo (%)");
+  await user.clear(tempo);
+  await user.type(tempo, "125");
+  // jsdom pierde el signo al teclear «-» en campos numéricos: se fija el valor.
+  fireEvent.change(screen.getByLabelText("Tono (semitonos)"), { target: { value: "-2" } });
+  await user.click(screen.getByRole("button", { name: "Aplicar" }));
+  await waitFor(() => expect(setProject).toHaveBeenCalled());
+  expect(calls.find((c) => c.cmd === "process_clip")?.args).toEqual({ trackId: "t1", clipId: "c1", mode: "stretch", tempoRatio: 1.25, semitones: -2 });
+});

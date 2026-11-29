@@ -297,5 +297,20 @@
   "tracks.score_filter": "MIDI o MusicXML",
   "export.musicxml": "MusicXML…",
   "export.done_musicxml": "MusicXML exportado.",
-  "cmd.import_musicxml": "importar MusicXML"
+  "cmd.import_musicxml": "importar MusicXML",
+  "audio.tempo_pitch": "Tempo y tono…",
+  "audio.tempo_pitch_title": "Tempo y tono del clip",
+  "audio.mode": "Tipo de cambio",
+  "audio.mode_stretch": "Independientes: cambiar el tempo sin cambiar el tono, o el tono sin cambiar la duración",
+  "audio.mode_varispeed": "Tipo cinta: la velocidad cambia el tempo y el tono a la vez",
+  "audio.tempo_percent": "Tempo (%)",
+  "audio.speed_percent": "Velocidad (%)",
+  "audio.semitones": "Tono (semitonos)",
+  "audio.stretch_note": "Se crea una copia procesada del audio; el original se conserva y puedes deshacer. Cambios grandes producen artefactos audibles.",
+  "audio.varispeed_note": "Como acelerar o frenar una cinta: al 200 % suena una octava más aguda y dura la mitad.",
+  "audio.processing": "Procesando…",
+  "cmd.process_clip": "cambiar tempo o tono",
+  "error.audio.empty_clip": "El clip no tiene audio.",
+  "error.audio.invalid_mode": "Modo de procesamiento no válido.",
+  "error.audio.resample": "Valores fuera de rango (tempo 25–400 %, tono ±24 semitonos)."
 }

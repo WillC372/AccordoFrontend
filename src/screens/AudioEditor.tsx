@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
+import { Copy, Gauge, Scissors, Trash2, ZoomIn, ZoomOut } from "lucide-react";
 import { api, clipPayload, newId, type ClipView, type DomainCommand, type PeaksView, type ProjectView, type TrackView } from "../lib/api";
-import { t } from "../i18n";
+import { errorMessage, t } from "../i18n";
+import { Modal } from "../components/Modal";
+import { useToast } from "../components/Toasts";
 import { formatTime, useTransport } from "../components/Transport";
 
 type Run = (cmd: DomainCommand) => Promise<void>;
@@ -99,7 +101,16 @@ interface Selection {
   clip: string;
 }
 
-export function AudioEditor({ project, run }: { project: ProjectView; run: Run }) {
+export function AudioEditor({
+  project,
+  run,
+  setProject,
+}: {
+  project: ProjectView;
+  run: Run;
+  setProject?: (p: ProjectView) => void;
+}) {
+  const [processing, setProcessing] = useState(false);
   const { state: transport, seek } = useTransport();
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const [selected, setSelected] = useState<Selection | null>(null);
@@ -261,6 +272,9 @@ export function AudioEditor({ project, run }: { project: ProjectView; run: Run }
         <button className="btn" disabled={!current} onClick={remove} title={t("audio.delete_hint")}>
           <Trash2 size={16} /> {t("audio.delete")}
         </button>
+        <button className="btn" disabled={!current || !setProject} onClick={() => setProcessing(true)}>
+          <Gauge size={16} /> {t("audio.tempo_pitch")}
+        </button>
         <span className="small muted audio-hint">{t("audio.keyboard_hint")}</span>
       </div>
 
@@ -329,6 +343,20 @@ export function AudioEditor({ project, run }: { project: ProjectView; run: Run }
           <div className="playhead" style={{ left: LABEL_WIDTH + transport.positionSeconds * pps }} aria-hidden />
         </div>
       </div>
+      {current && setProject && (
+        <ProcessDialog
+          open={processing}
+          onClose={() => setProcessing(false)}
+          onApply={async (mode, tempo, semis) => {
+            await api
+              .processClip(current.track.id, current.clip.id, mode, tempo, semis)
+              .then((p) => {
+                setProject(p);
+                setProcessing(false);
+              });
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -383,5 +411,65 @@ function ClipBox({
     >
       <Waveform clip={clip} peaks={peaks} pps={pps} sampleRate={sampleRate} color={track.color} width={width} />
     </div>
+  );
+}
+
+function ProcessDialog({
+  open,
+  onClose,
+  onApply,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onApply: (mode: "stretch" | "varispeed", tempoRatio: number, semitones: number) => Promise<void>;
+}) {
+  const [mode, setMode] = useState<"stretch" | "varispeed">("stretch");
+  const [tempo, setTempo] = useState(100);
+  const [semis, setSemis] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const valid = tempo >= 25 && tempo <= 400 && Math.abs(semis) <= 24 && (mode === "varispeed" ? tempo !== 100 : tempo !== 100 || semis !== 0);
+  const apply = async () => {
+    setBusy(true);
+    try {
+      await onApply(mode, tempo / 100, mode === "stretch" ? semis : 0);
+    } catch (e) {
+      toast("error", errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal open={open} title={t("audio.tempo_pitch_title")} onClose={onClose}>
+      <div className="octave-options" role="radiogroup" aria-label={t("audio.mode")}>
+        <label>
+          <input type="radio" checked={mode === "stretch"} onChange={() => setMode("stretch")} /> {t("audio.mode_stretch")}
+        </label>
+        <label>
+          <input type="radio" checked={mode === "varispeed"} onChange={() => setMode("varispeed")} /> {t("audio.mode_varispeed")}
+        </label>
+      </div>
+      <div className="row">
+        <label className="field">
+          <span>{t(mode === "stretch" ? "audio.tempo_percent" : "audio.speed_percent")}</span>
+          <input className="input" type="number" min={25} max={400} step={1} value={tempo} onChange={(e) => setTempo(Number(e.target.value))} />
+        </label>
+        {mode === "stretch" && (
+          <label className="field">
+            <span>{t("audio.semitones")}</span>
+            <input className="input" type="number" min={-24} max={24} step={0.5} value={semis} onChange={(e) => setSemis(Number(e.target.value))} />
+          </label>
+        )}
+      </div>
+      <p className="small muted">{t(mode === "stretch" ? "audio.stretch_note" : "audio.varispeed_note")}</p>
+      <div className="modal-actions">
+        <button className="btn" onClick={onClose}>
+          {t("common.cancel")}
+        </button>
+        <button className="btn btn-primary" disabled={!valid || busy} onClick={apply}>
+          {busy ? t("audio.processing") : t("common.apply")}
+        </button>
+      </div>
+    </Modal>
   );
 }

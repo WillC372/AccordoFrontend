@@ -298,6 +298,8 @@ export const api = {
   seek: (seconds: number) => invoke<TransportView>("audio_seek", { seconds }),
   transport: () => invoke<TransportView>("audio_transport"),
   importMidi: (path: string) => invoke<ProjectView>("import_midi", { path }),
+  processClip: (trackId: string, clipId: string, mode: "stretch" | "varispeed", tempoRatio: number, semitones: number) =>
+    invoke<ProjectView>("process_clip", { trackId, clipId, mode, tempoRatio, semitones }),
   importScore: (path: string) => invoke<ProjectView>("import_score", { path }),
   exportMusicXml: (path: string) => invoke<void>("export_musicxml", { path }),
   exportMidi: (path: string) => invoke<void>("export_midi", { path }),
