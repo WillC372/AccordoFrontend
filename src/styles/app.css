@@ -928,3 +928,43 @@ dialog.modal::backdrop {
 .instrument-picker .list li:hover {
   background: var(--bg-hover);
 }
+
+/* ---------- Impresión de la partitura (PDF desde el diálogo del sistema) ---------- */
+
+@media print {
+  body {
+    background: #fff;
+    overflow: visible;
+  }
+
+  .sidebar,
+  .workspace-header,
+  .score-toolbar,
+  .score-hint,
+  .toasts,
+  .banner {
+    display: none !important;
+  }
+
+  .app {
+    display: block;
+  }
+
+  .main,
+  .score-editor,
+  .score-scroll {
+    overflow: visible;
+    height: auto;
+    padding: 0;
+  }
+
+  .score-paper {
+    box-shadow: none;
+    background: #fff;
+    padding: 0;
+  }
+
+  .score-page {
+    break-after: page;
+  }
+}

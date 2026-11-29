@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Music, Plus } from "lucide-react";
+import { AlertTriangle, Music, Plus, Printer } from "lucide-react";
 import {
   api,
   newId,
@@ -354,6 +354,9 @@ export function ScoreEditor({
             •
           </button>
         </div>
+        <button className="btn" onClick={() => window.print()} disabled={!pages} title={t("score.print_hint")}>
+          <Printer size={16} /> {t("score.print")}
+        </button>
         <span className="small muted score-status" aria-live="polite">
           {position}
           {selectedNote && (

@@ -3,7 +3,9 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  Download,
   FileAudio,
+  FileMusic,
   History as HistoryIcon,
   Layers,
   Music2,
@@ -15,7 +17,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
+import { ask, open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import {
   api,
   newId,
@@ -137,6 +139,7 @@ export function Workspace({
           <Credits project={project} run={run} />
           <Rights project={project} run={run} />
           <Versions project={project} setProject={setProject} />
+          <Export project={project} />
         </div>
       )}
     </>
@@ -251,6 +254,24 @@ function Tracks({ project, run, setProject }: { project: ProjectView; run: Run; 
     }
   };
 
+  const importMidi = async () => {
+    const path = await openDialog({
+      multiple: false,
+      title: t("tracks.import_midi"),
+      filters: [{ name: "MIDI", extensions: ["mid", "midi"] }],
+    });
+    if (typeof path !== "string") return;
+    setImporting(true);
+    try {
+      setProject(await api.importMidi(path));
+      toast("info", t("tracks.imported_midi"));
+    } catch (e) {
+      toast("error", errorMessage(e));
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const setMix = (tr: TrackView, patch: Partial<{ volume_db: number; pan: number; mute: boolean; solo: boolean }>) =>
     run({
       type: "set_track_mix",
@@ -264,9 +285,14 @@ function Tracks({ project, run, setProject }: { project: ProjectView; run: Run; 
         <h2 id="tracks-title">
           <Layers size={18} /> {t("tracks.title")}
         </h2>
-        <button className="btn" onClick={importAudio} disabled={importing}>
-          <FileAudio size={16} /> {importing ? t("tracks.importing") : t("tracks.import")}
-        </button>
+        <div className="row">
+          <button className="btn" onClick={importMidi} disabled={importing}>
+            <FileMusic size={16} /> {t("tracks.import_midi")}
+          </button>
+          <button className="btn" onClick={importAudio} disabled={importing}>
+            <FileAudio size={16} /> {importing ? t("tracks.importing") : t("tracks.import")}
+          </button>
+        </div>
       </div>
       {project.tracks.length === 0 ? (
         <div className="empty">
@@ -669,6 +695,53 @@ function Versions({ project, setProject }: { project: ProjectView; setProject: (
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+function Export({ project }: { project: ProjectView }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const toast = useToast();
+  const hasNotes = project.tracks.some((tr) => tr.noteCount > 0);
+  const hasSound = hasNotes || project.tracks.some((tr) => tr.clipCount > 0);
+
+  const run = async (kind: "wav" | "midi") => {
+    const path = await saveDialog({
+      title: t(kind === "wav" ? "export.wav" : "export.midi"),
+      defaultPath: `${project.title}.${kind === "wav" ? "wav" : "mid"}`,
+      filters: [kind === "wav" ? { name: "WAV", extensions: ["wav"] } : { name: "MIDI", extensions: ["mid"] }],
+    });
+    if (!path) return;
+    setBusy(kind);
+    try {
+      if (kind === "wav") {
+        const secs = await api.exportWav(path);
+        toast("success", t("export.done_wav", { seconds: secs.toFixed(1) }));
+      } else {
+        await api.exportMidi(path);
+        toast("success", t("export.done_midi"));
+      }
+    } catch (e) {
+      toast("error", errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <section className="panel" aria-labelledby="export-title">
+      <h2 id="export-title">
+        <Download size={18} /> {t("export.title")}
+      </h2>
+      <div className="row">
+        <button className="btn" disabled={!hasSound || busy !== null} onClick={() => run("wav")}>
+          {busy === "wav" ? t("export.working") : t("export.wav")}
+        </button>
+        <button className="btn" disabled={!hasNotes || busy !== null} onClick={() => run("midi")}>
+          {busy === "midi" ? t("export.working") : t("export.midi")}
+        </button>
+      </div>
+      <p className="small muted">{t("export.notes")}</p>
     </section>
   );
 }

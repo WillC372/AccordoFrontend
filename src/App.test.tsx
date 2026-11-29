@@ -190,3 +190,26 @@ test("importar audio llama al núcleo y la barra de transporte se habilita", asy
     command: { type: "set_track_mix", id: "t1", mix: { volume_db: 0, pan: 0, mute: true, solo: false } },
   });
 });
+
+test("exportar WAV pide la ruta y llama al núcleo", async () => {
+  const user = userEvent.setup();
+  const calls: Call[] = [];
+  const project = { ...baseProject(), tracks: [{ id: "t1", name: "Quena", kind: "instrument" as const, color: 0, volumeDb: 0, pan: 0, mute: false, solo: false, instrumentId: "andean.quena", noteCount: 3, clipCount: 0, clips: [] }] };
+  mockIPC((cmd, args) => {
+    calls.push({ cmd, args: (args ?? {}) as Record<string, unknown> });
+    if (cmd === "recent_projects") return [{ path: "/a/Huayno.accordo", title: "Huayno", openedMs: 0, missing: false }];
+    if (cmd === "open_project") return { project, recoveryAvailable: false, recoveryWrittenMs: null };
+    if (cmd === "plugin:dialog|save") return "/home/u/Huayno.wav";
+    if (cmd === "export_wav") return 4.5;
+    if (cmd === "export_check") return { decision: "allowed" };
+    if (cmd === "list_versions") return [];
+    if (cmd === "audio_transport") return { available: false, playing: false, positionSeconds: 0, lengthSeconds: 0, device: null };
+    return null;
+  });
+  renderApp();
+  await user.click(await screen.findByRole("button", { name: /^Huayno/ }));
+  await user.click(await screen.findByRole("button", { name: "Mezcla en WAV…" }));
+  expect(await screen.findByText("Mezcla exportada (4.5 s).")).toBeInTheDocument();
+  expect(calls.find((c) => c.cmd === "export_wav")?.args).toEqual({ path: "/home/u/Huayno.wav" });
+  expect(screen.getByRole("button", { name: "MIDI…" })).toBeEnabled();
+});
