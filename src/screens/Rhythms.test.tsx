@@ -46,8 +46,8 @@ function setup(extra: RhythmPattern[] = []) {
     if (cmd === "list_genres")
       return [
         {
-          id: "pasillo", name: "Pasillo", family: "andean_mestizo", meters: [[3, 4]], tempo: null, lead: ["andean.requinto"], base: ["strings.guitar"],
-          description: "Se caracteriza por su compás ternario (3/4)", inferred: null, familyLead: [], familyBase: [], patterns: 0, validated: 0,
+          id: "albazo", name: "Albazo", family: "andean_mestizo", meters: [[6, 8]], tempo: null, lead: ["andean.requinto"], base: ["strings.guitar"],
+          description: "Presenta un compás compuesto de 6/8", inferred: null, familyLead: [], familyBase: [], patterns: 0, validated: 0,
         },
         {
           id: "tribal", name: "Tribal (tribal guarachero / andino)", family: "fusion", meters: [[4, 4]], tempo: [126, 130], lead: [], base: [],
@@ -69,9 +69,9 @@ function setup(extra: RhythmPattern[] = []) {
     if (cmd === "convert_rhythm") return project();
     if (cmd === "install_draft_patterns")
       return {
-        added: ["Pasillo", "Albazo"],
+        added: ["Albazo", "Capishca"],
         kept: ["Currulao"],
-        without: [["Chicha tonada", "Tu descripción no indica el compás."]],
+        without: [["Chicha", "Tu descripción es melódica."]],
       };
     if (cmd === "identify_rhythm")
       return {
@@ -181,16 +181,16 @@ test("catálogo de ritmos con las descripciones y aprender desde una ficha", asy
   const user = userEvent.setup();
   const { calls } = setup();
   const catalog = await screen.findByRole("region", { name: "Catálogo de ritmos" });
-  expect(within(catalog).getByText("Pasillo")).toBeInTheDocument();
+  expect(within(catalog).getByText("Albazo")).toBeInTheDocument();
   expect(within(catalog).getByText("Sin plantillas")).toBeInTheDocument();
   expect(within(catalog).getByText("2 plantilla(s), 1 validada(s)")).toBeInTheDocument();
   expect(within(catalog).getByText(/Inferido: Compás 4\/4/)).toBeInTheDocument();
   expect(within(catalog).getByText(/≈126–130 BPM/)).toBeInTheDocument();
-  await user.click(within(catalog).getByText("Pasillo"));
+  await user.click(within(catalog).getByText("Albazo"));
   await user.click(within(catalog).getAllByRole("button", { name: /Aprender este ritmo/ })[0]);
-  expect(screen.getByLabelText("Ritmo o género", { selector: "input[placeholder]" })).toHaveValue("Pasillo");
+  expect(screen.getByLabelText("Ritmo o género", { selector: "input[placeholder]" })).toHaveValue("Albazo");
   await user.click(screen.getByRole("button", { name: "Aprender" }));
-  await waitFor(() => expect(calls.find((c) => c.cmd === "learn_pattern")?.args).toMatchObject({ genre: "Pasillo" }));
+  await waitFor(() => expect(calls.find((c) => c.cmd === "learn_pattern")?.args).toMatchObject({ genre: "Albazo" }));
 });
 
 test("arreglo automático: envía melodía, plantilla y segunda voz y explica el resultado", async () => {
@@ -237,9 +237,9 @@ test("añadir borradores: dice qué se añadió, qué se conservó y qué no tie
   await user.click(screen.getByRole("button", { name: /Añadir borradores/ }));
   const dialog = await screen.findByRole("dialog", { name: "Borradores de ritmos (sin validar)" });
   expect(calls.some((c) => c.cmd === "install_draft_patterns")).toBe(true);
-  expect(within(dialog).getByText("Añadidos: Pasillo, Albazo.")).toBeInTheDocument();
+  expect(within(dialog).getByText("Añadidos: Albazo, Capishca.")).toBeInTheDocument();
   expect(within(dialog).getByText(/1 ya estaban y no se tocaron/)).toBeInTheDocument();
-  expect(within(dialog).getByText(/Chicha tonada: sin borrador/)).toBeInTheDocument();
+  expect(within(dialog).getByText(/Chicha: sin borrador/)).toBeInTheDocument();
   // La biblioteca se vuelve a cargar.
   expect(calls.filter((c) => c.cmd === "list_patterns").length).toBeGreaterThan(1);
 });
