@@ -8,6 +8,7 @@ import {
   FileMusic,
   History as HistoryIcon,
   Layers,
+  Lock,
   Music2,
   Redo2,
   Save,
@@ -407,33 +408,60 @@ const ROLES: Role[] = ["Composer", "Lyricist", "Arranger", "Transcriber", "Perfo
 
 function Credits({ project, run }: { project: ProjectView; run: Run }) {
   const [name, setName] = useState("");
+  const registered = !!project.registered;
+  // En una obra registrada no se añaden compositores ni letristas, y el
+  // arreglista solo si hay un arreglo.
+  const allowed = (r: Role) =>
+    !registered || (r !== "Composer" && r !== "Lyricist" && (r !== "Arranger" || !!project.hasArrangement));
   const [role, setRole] = useState<Role>("Composer");
+  useEffect(() => {
+    if (!allowed(role)) setRole(ROLES.find(allowed) ?? "Performer");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [registered, project.hasArrangement]);
   const add = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    run({ type: "add_contributor", contributor: { id: newId(), name: name.trim(), role, declared_by_user: true } }).then(() => setName(""));
+    if (!name.trim() || !allowed(role)) return;
+    run({
+      type: "add_contributor",
+      contributor: { id: newId(), name: name.trim(), role, declared_by_user: true, locked: false },
+    }).then(() => setName(""));
   };
   return (
     <section className="panel" aria-labelledby="credits-title">
       <h2 id="credits-title">
         <Users size={18} /> {t("credits.title")}
       </h2>
+      {registered && (
+        <p className="small registered-note" role="note">
+          <Lock size={14} /> {t(project.hasArrangement ? "credits.registered_with_arrangement" : "credits.registered")}
+        </p>
+      )}
       {project.contributors.length === 0 ? (
         <p className="muted small">{t("credits.empty")}</p>
       ) : (
         <ul className="list">
           {project.contributors.map((c) => (
             <li key={c.id}>
-              <span className="grow">{c.name}</span>
+              <span className="grow">
+                {c.name}
+                {c.locked && (
+                  <span className="small muted" title={t("credits.locked")}>
+                    {" "}
+                    <Lock size={12} aria-label={t("credits.locked")} />
+                  </span>
+                )}
+              </span>
               <span className="badge info">{t(`role.${c.role}`)}</span>
-              <button
-                className="btn btn-ghost icon-btn"
-                aria-label={`${t("common.remove")}: ${c.name}`}
-                title={t("common.remove")}
-                onClick={() => run({ type: "remove_contributor", id: c.id })}
-              >
-                <Trash2 size={14} />
-              </button>
+              {!c.locked && (
+                <button
+                  className="btn btn-ghost icon-btn"
+                  aria-label={`${t("common.remove")}: ${c.name}`}
+                  title={t("common.remove")}
+                  onClick={() => run({ type: "remove_contributor", id: c.id })}
+                >
+                  <Trash2 size={14} />
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -447,8 +475,9 @@ function Credits({ project, run }: { project: ProjectView; run: Run }) {
           <span>{t("credits.role")}</span>
           <select className="select" value={role} onChange={(e) => setRole(e.target.value as Role)}>
             {ROLES.map((r) => (
-              <option key={r} value={r}>
+              <option key={r} value={r} disabled={!allowed(r)}>
                 {t(`role.${r}`)}
+                {!allowed(r) ? ` — ${t(r === "Arranger" ? "credits.needs_arrangement" : "credits.owner_fixed")}` : ""}
               </option>
             ))}
           </select>
@@ -512,6 +541,7 @@ function Rights({ project, run }: { project: ProjectView; run: Run }) {
         attribution: attribution.trim() || null,
         source: null,
         notes: null,
+        locked: false,
       },
     }).then(() => {
       setExtra("");
@@ -536,6 +566,12 @@ function Rights({ project, run }: { project: ProjectView; run: Run }) {
                   <span className="small muted"> · {t("rights.subject_asset", { name: r.source })}</span>
                 )}
                 {r.attribution && <span className="small muted"> · {r.attribution}</span>}
+                {r.locked && (
+                  <span className="small muted" title={t("rights.locked")}>
+                    {" "}
+                    <Lock size={12} aria-label={t("rights.locked")} />
+                  </span>
+                )}
               </span>
               {r.status.kind === "open_license" || r.status.kind === "ai_generated" ? (
                 <span className="badge info">
@@ -559,14 +595,16 @@ function Rights({ project, run }: { project: ProjectView; run: Run }) {
                   ))}
                 </select>
               )}
-              <button
-                className="btn btn-ghost icon-btn"
-                aria-label={`${t("common.remove")}: ${t(`layer.${r.layer}`)}`}
-                title={t("common.remove")}
-                onClick={() => run({ type: "remove_rights", id: r.id })}
-              >
-                <Trash2 size={14} />
-              </button>
+              {!r.locked && (
+                <button
+                  className="btn btn-ghost icon-btn"
+                  aria-label={`${t("common.remove")}: ${t(`layer.${r.layer}`)}`}
+                  title={t("common.remove")}
+                  onClick={() => run({ type: "remove_rights", id: r.id })}
+                >
+                  <Trash2 size={14} />
+                </button>
+              )}
             </li>
           ))}
         </ul>

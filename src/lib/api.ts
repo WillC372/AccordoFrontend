@@ -38,6 +38,8 @@ export interface Contributor {
   name: string;
   role: Role;
   declared_by_user: boolean;
+  /** Propietario de una obra registrada: no se puede quitar. */
+  locked?: boolean;
 }
 
 export interface RightsRecord {
@@ -48,6 +50,8 @@ export interface RightsRecord {
   attribution: string | null;
   source: string | null;
   notes: string | null;
+  /** Derivado de una obra registrada: el propietario no se puede cambiar. */
+  locked?: boolean;
 }
 
 export interface TrackView {
@@ -105,6 +109,10 @@ export interface ProjectView {
   rights: RightsRecord[];
   missingMedia: string[];
   sampleRate: number;
+  /** Obra registrada: propietarios bloqueados. */
+  registered?: boolean;
+  /** Hay un arreglo (de la persona usuaria o de ACCORDO). */
+  hasArrangement?: boolean;
 }
 
 export interface OpenResult {

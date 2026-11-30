@@ -494,5 +494,13 @@
   "rhythm.apply": "Aplicar ritmos",
   "rhythm.converting": "Aplicando…",
   "rhythm.converted": "Ritmos aplicados: melodía reacomodada y acompañamiento en pistas nuevas.",
-  "cmd.change_rhythm": "cambiar el ritmo"
+  "cmd.change_rhythm": "cambiar el ritmo",
+  "credits.registered": "Obra registrada: el propietario (compositor y letrista) quedó fijado al pasarla a partitura y no se puede cambiar. Podrás acreditar a quien hizo el arreglo cuando haya un arreglo (acompañamiento, cambio de ritmo, segunda voz o una parte escrita por ti).",
+  "credits.registered_with_arrangement": "Obra registrada: el propietario no se puede cambiar. Como hay un arreglo, puedes acreditar a quien lo hizo (rol «Arreglista»).",
+  "credits.locked": "Propietario de la obra registrada: no se puede quitar ni cambiar",
+  "credits.owner_fixed": "fijado por la obra registrada",
+  "credits.needs_arrangement": "requiere un arreglo",
+  "rights.locked": "Propietario fijado por la obra registrada: puedes cambiar el estado (p. ej. al obtener un permiso), pero no el autor",
+  "error.rights.owner_locked": "Es una obra registrada: su propietario no se puede cambiar ni quitar, ni se pueden añadir otros compositores o letristas.",
+  "error.rights.arranger_without_arrangement": "Solo se puede acreditar un arreglista cuando hay un arreglo (acompañamiento, cambio de ritmo, segunda voz o una parte escrita por ti)."
 }
