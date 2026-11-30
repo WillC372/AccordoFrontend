@@ -295,6 +295,8 @@ export interface HarmonyView {
   options: ChordChoice[][];
 }
 
+export type SeparationMode = "vocals_accompaniment" | "four_stems";
+
 export type AccompanimentStyle = "sustained" | "bass_chord" | "arpeggio";
 
 export interface TranscriptionResult {
@@ -389,7 +391,8 @@ export const api = {
     instrumentId: string,
     style: AccompanimentStyle,
   ) => invoke<ProjectView>("apply_accompaniment", { trackId, chords, instrumentId, style }),
-  separateClip: (trackId: string, clipId: string) => invoke<ProjectView>("separate_clip", { trackId, clipId }),
+  separateClip: (trackId: string, clipId: string, mode: SeparationMode) =>
+    invoke<ProjectView>("separate_clip", { trackId, clipId, mode }),
   transcribeClip: (trackId: string, clipId: string, instrumentId: string, ignoreWeak: boolean, instrumentRange: boolean) =>
     invoke<TranscriptionResult>("transcribe_clip", { trackId, clipId, instrumentId, ignoreWeak, instrumentRange }),
   processClip: (trackId: string, clipId: string, mode: "stretch" | "varispeed", tempoRatio: number, semitones: number) =>

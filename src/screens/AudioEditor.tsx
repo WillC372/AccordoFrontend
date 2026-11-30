@@ -10,6 +10,7 @@ import {
   type PeaksView,
   type ProjectView,
   type RecordingView,
+  type SeparationMode,
   type TrackView,
 } from "../lib/api";
 import { FAMILIES } from "./ScoreEditor";
@@ -369,8 +370,8 @@ export function AudioEditor({
         <SeparateDialog
           open={separating}
           onClose={() => setSeparating(false)}
-          onRun={async () => {
-            setProject(await api.separateClip(current.track.id, current.clip.id));
+          onRun={async (mode) => {
+            setProject(await api.separateClip(current.track.id, current.clip.id, mode));
             setSeparating(false);
           }}
         />
@@ -540,14 +541,23 @@ function RecordControl({ setProject }: { setProject: (p: ProjectView) => void })
 }
 
 /** Separación de un clip en voz y acompañamiento (Spleeter, local). */
-function SeparateDialog({ open, onClose, onRun }: { open: boolean; onClose: () => void; onRun: () => Promise<void> }) {
+function SeparateDialog({
+  open,
+  onClose,
+  onRun,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onRun: (mode: SeparationMode) => Promise<void>;
+}) {
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<SeparationMode>("vocals_accompaniment");
   const toast = useToast();
   const run = async () => {
     setBusy(true);
     try {
-      await onRun();
-      toast("success", t("separate.done"));
+      await onRun(mode);
+      toast("success", t(mode === "four_stems" ? "separate.done_four" : "separate.done"));
     } catch (e) {
       toast("error", errorMessage(e));
     } finally {
@@ -556,6 +566,15 @@ function SeparateDialog({ open, onClose, onRun }: { open: boolean; onClose: () =
   };
   return (
     <Modal open={open} title={t("separate.title")} onClose={busy ? () => {} : onClose}>
+      <div className="octave-options" role="radiogroup" aria-label={t("separate.mode")}>
+        <label>
+          <input type="radio" checked={mode === "vocals_accompaniment"} disabled={busy} onChange={() => setMode("vocals_accompaniment")} />{" "}
+          {t("separate.mode_two")}
+        </label>
+        <label>
+          <input type="radio" checked={mode === "four_stems"} disabled={busy} onChange={() => setMode("four_stems")} /> {t("separate.mode_four")}
+        </label>
+      </div>
       <p>{t("separate.body")}</p>
       <p className="small muted">{t("separate.note")}</p>
       <div className="modal-actions">
