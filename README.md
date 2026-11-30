@@ -57,4 +57,4 @@ Las pruebas de interfaz simulan el backend con `mockIPC`; la lógica real se pru
 
 ## Licencia
 
-Pendiente de decisión del propietario. Hasta entonces, todos los derechos reservados.
+Todos los derechos reservados (decisión del propietario del 30/11/2026). Que el código sea visible no concede permiso para usarlo, copiarlo, modificarlo ni distribuirlo.

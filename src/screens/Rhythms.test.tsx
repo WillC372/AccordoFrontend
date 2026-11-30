@@ -38,11 +38,11 @@ const pat = (id: string, genre: string, num: number, den: number): RhythmPattern
 const BAMBUCO = pat("p-bam", "Bambuco sureño", 6, 8);
 const CUMBIA = pat("p-cum", "Cumbia", 2, 4);
 
-function setup() {
+function setup(extra: RhythmPattern[] = []) {
   const calls: { cmd: string; args: unknown }[] = [];
   mockIPC((cmd, args) => {
     calls.push({ cmd, args });
-    if (cmd === "list_patterns") return [BAMBUCO, CUMBIA];
+    if (cmd === "list_patterns") return [BAMBUCO, CUMBIA, ...extra];
     if (cmd === "list_genres")
       return [
         {
@@ -67,6 +67,12 @@ function setup() {
         report: { barsAnalyzed: 12, drums: 0.9, harmony: 0.75, bass: 0.8 },
       };
     if (cmd === "convert_rhythm") return project();
+    if (cmd === "install_draft_patterns")
+      return {
+        added: ["Pasillo", "Albazo"],
+        kept: ["Currulao"],
+        without: [["Chicha tonada", "Tu descripción no indica el compás."]],
+      };
     if (cmd === "identify_rhythm")
       return {
         source: "ref.wav",
@@ -222,4 +228,29 @@ test("identificar ritmo: compara el clip con las plantillas y explica el resulta
   expect(items[0].querySelector("details")).toHaveAttribute("open");
   expect(items[1].querySelector("details")).not.toHaveAttribute("open");
   expect(within(dialog).getByRole("button", { name: "Volver a identificar" })).toBeEnabled();
+});
+
+test("añadir borradores: dice qué se añadió, qué se conservó y qué no tiene borrador", async () => {
+  const user = userEvent.setup();
+  const { calls } = setup();
+  await screen.findByText("Cumbia");
+  await user.click(screen.getByRole("button", { name: /Añadir borradores/ }));
+  const dialog = await screen.findByRole("dialog", { name: "Borradores de ritmos (sin validar)" });
+  expect(calls.some((c) => c.cmd === "install_draft_patterns")).toBe(true);
+  expect(within(dialog).getByText("Añadidos: Pasillo, Albazo.")).toBeInTheDocument();
+  expect(within(dialog).getByText(/1 ya estaban y no se tocaron/)).toBeInTheDocument();
+  expect(within(dialog).getByText(/Chicha tonada: sin borrador/)).toBeInTheDocument();
+  // La biblioteca se vuelve a cargar.
+  expect(calls.filter((c) => c.cmd === "list_patterns").length).toBeGreaterThan(1);
+});
+
+test("el editor avisa de golpes fuera de la cuadrícula (tresillos)", async () => {
+  const user = userEvent.setup();
+  const tribal = { ...pat("p-tri", "Tribal", 4, 4), percussion: [{ at: 320, dur: 120, key: 63, velocity: 70 }] };
+  setup([tribal]);
+  await screen.findByText("Tribal");
+  await user.click(screen.getByText("Cumbia"));
+  expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  await user.click(screen.getByText("Tribal"));
+  expect(screen.getByRole("note")).toHaveTextContent(/1 golpe\(s\) fuera de la cuadrícula/);
 });

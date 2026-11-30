@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { BookOpen, Download, Drum, Plus, Save, Search, Sparkles, Trash2, Upload, Wand2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BookOpen, Download, Drum, FilePlus2, Plus, Save, Search, Sparkles, Trash2, Upload, Wand2 } from "lucide-react";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import {
   api,
@@ -9,6 +9,7 @@ import {
   type LearnReport,
   type ProjectView,
   type RhythmPattern,
+  type DraftsInstalled,
   type IdentifyResult,
   type RhythmSection,
   type VoiceInterval,
@@ -24,6 +25,7 @@ import {
   gridToPattern,
   isCompound,
   newPattern,
+  offGridHits,
   patternToGrid,
   stepTicks,
   type Grid,
@@ -80,6 +82,7 @@ export function Rhythms({ project, setProject }: { project: ProjectView; setProj
   const [editing, setEditing] = useState<RhythmPattern | null>(null);
   const [learning, setLearning] = useState<string | null>(null);
   const [identifying, setIdentifying] = useState(false);
+  const [drafts, setDrafts] = useState<DraftsInstalled | null>(null);
   const [report, setReport] = useState<LearnReport | null>(null);
   const [genres, setGenres] = useState<GenreView[]>([]);
   const toast = useToast();
@@ -98,6 +101,15 @@ export function Rhythms({ project, setProject }: { project: ProjectView; setProj
     reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const installDrafts = async () => {
+    try {
+      setDrafts(await api.installDraftPatterns());
+      reload();
+    } catch (e) {
+      toast("error", errorMessage(e));
+    }
+  };
 
   const importFile = async () => {
     const path = await openDialog({ filters: [{ name: "JSON", extensions: ["json"] }] });
@@ -151,6 +163,9 @@ export function Rhythms({ project, setProject }: { project: ProjectView; setProj
           <button className="btn" onClick={importFile}>
             <Upload size={14} /> {t("rhythm.import")}
           </button>
+          <button className="btn" onClick={installDrafts}>
+            <FilePlus2 size={14} /> {t("drafts.button")}
+          </button>
         </div>
         {patterns === null ? (
           <p className="muted">{t("common.loading")}</p>
@@ -183,12 +198,6 @@ export function Rhythms({ project, setProject }: { project: ProjectView; setProj
         <p className="small muted">{t("rhythm.library_note")}</p>
       </section>
 
-      <GenreCatalog
-        genres={genres}
-        canLearn={project.tracks.some((tr) => tr.clipCount > 0)}
-        onLearn={(g) => setLearning(g.name)}
-      />
-
       {editing && (
         <PatternEditor
           genres={genres}
@@ -207,9 +216,35 @@ export function Rhythms({ project, setProject }: { project: ProjectView; setProj
         />
       )}
 
+      <GenreCatalog
+        genres={genres}
+        canLearn={project.tracks.some((tr) => tr.clipCount > 0)}
+        onLearn={(g) => setLearning(g.name)}
+      />
+
       <AutoArrangePanel project={project} patterns={patterns ?? []} setProject={setProject} />
 
       <ConvertPanel project={project} patterns={patterns ?? []} setProject={setProject} />
+
+      <Modal open={drafts !== null} title={t("drafts.title")} onClose={() => setDrafts(null)}>
+        {drafts && (
+          <ul className="arrange-report">
+            <li>
+              {drafts.added.length > 0 ? t("drafts.added", { list: drafts.added.join(", ") }) : t("drafts.none_added")}
+            </li>
+            {drafts.kept.length > 0 && <li>{t("drafts.kept", { n: drafts.kept.length })}</li>}
+            {drafts.without.map(([name, reason]) => (
+              <li key={name}>{t("drafts.without", { name, reason })}</li>
+            ))}
+            <li>{t("drafts.note")}</li>
+          </ul>
+        )}
+        <div className="modal-actions">
+          <button className="btn btn-primary" onClick={() => setDrafts(null)}>
+            {t("common.close")}
+          </button>
+        </div>
+      </Modal>
 
       <IdentifyDialog open={identifying} project={project} onClose={() => setIdentifying(false)} />
 
@@ -243,6 +278,11 @@ function PatternEditor({
   onSaved: () => void;
 }) {
   const [meta, setMeta] = useState(pattern);
+  // Al abrirlo se lleva a la vista (la biblioteca puede ser larga).
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    panel.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, []);
   const [grid, setGrid] = useState<Grid>(() => patternToGrid(pattern));
   const [extraDrum, setExtraDrum] = useState(70);
   const toast = useToast();
@@ -298,10 +338,15 @@ function PatternEditor({
   const cellClass = (i: number) => `cell ${i % perBar === 0 ? "bar" : i % beatSteps === 0 ? "beat" : ""}`;
 
   return (
-    <section className="panel pattern-editor" aria-labelledby="pattern-editor-title">
+    <section ref={panel} className="panel pattern-editor" aria-labelledby="pattern-editor-title">
       <h2 id="pattern-editor-title">
         <Wand2 size={18} /> {t("rhythm.editor")}
       </h2>
+      {offGridHits(pattern) > 0 && (
+        <p className="small warning" role="note">
+          {t("rhythm.off_grid", { n: offGridHits(pattern) })}
+        </p>
+      )}
       {report && (
         <p className="small" role="status">
           {t("rhythm.learn_report", {
@@ -432,7 +477,7 @@ function PatternEditor({
       </label>
       <label className="field">
         <span>{t("rhythm.notes")}</span>
-        <textarea className="input" rows={2} value={meta.notes} onChange={(e) => setMeta({ ...meta, notes: e.target.value })} />
+        <textarea className="input" rows={5} value={meta.notes} onChange={(e) => setMeta({ ...meta, notes: e.target.value })} />
       </label>
       <div className="modal-actions">
         <button className="btn" onClick={onCancel}>

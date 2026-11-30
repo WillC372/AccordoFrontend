@@ -53,19 +53,32 @@ export function patternToGrid(p: RhythmPattern): Grid {
   return { steps, bass, harmony, drums };
 }
 
-/** Convierte la cuadrícula en golpes; cada golpe de bajo o acorde dura hasta el siguiente. */
+/** Golpes que no caen en la cuadrícula (p. ej. tresillos): al guardar desde la cuadrícula se redondean. */
+export function offGridHits(p: RhythmPattern): number {
+  const step = stepTicks(p.meter.numerator, p.meter.denominator);
+  return [...p.bass, ...p.harmony, ...p.percussion].filter((h) => h.at % step !== 0).length;
+}
+
+/**
+ * Convierte la cuadrícula en golpes; cada golpe de bajo o acorde dura hasta el
+ * siguiente. Los golpes que ya estaban conservan su fuerza (acentos).
+ */
 export function gridToPattern(p: RhythmPattern, g: Grid): RhythmPattern {
   const step = stepTicks(p.meter.numerator, p.meter.denominator);
   const total = g.steps * step;
+  const idx = (at: number) => Math.round(at / step);
+  const bassVel = new Map(p.bass.map((h) => [idx(h.at), h.velocity]));
+  const harmVel = new Map(p.harmony.map((h) => [idx(h.at), h.velocity]));
+  const drumVel = new Map(p.percussion.map((h) => [`${h.key}:${idx(h.at)}`, h.velocity]));
   const until = (on: number[], i: number) => (i + 1 < on.length ? on[i + 1] * step : total);
   const bassOn = g.bass.map((d, i) => (d ? i : -1)).filter((i) => i >= 0);
   const harmOn = g.harmony.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
   return {
     ...p,
-    bass: bassOn.map((s, i) => ({ at: s * step, dur: until(bassOn, i) - s * step, degree: g.bass[s]!, velocity: 90 })),
-    harmony: harmOn.map((s, i) => ({ at: s * step, dur: until(harmOn, i) - s * step, velocity: 75 })),
+    bass: bassOn.map((s, i) => ({ at: s * step, dur: until(bassOn, i) - s * step, degree: g.bass[s]!, velocity: bassVel.get(s) ?? 90 })),
+    harmony: harmOn.map((s, i) => ({ at: s * step, dur: until(harmOn, i) - s * step, velocity: harmVel.get(s) ?? 75 })),
     percussion: [...g.drums.entries()].flatMap(([key, row]) =>
-      row.map((v, s) => (v ? { at: s * step, dur: step, key, velocity: 100 } : null)).filter((x): x is NonNullable<typeof x> => x !== null),
+      row.map((v, s) => (v ? { at: s * step, dur: step, key, velocity: drumVel.get(`${key}:${s}`) ?? 100 } : null)).filter((x): x is NonNullable<typeof x> => x !== null),
     ),
   };
 }

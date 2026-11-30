@@ -360,6 +360,12 @@ export interface IdentifyResult {
   source: string;
 }
 
+export interface DraftsInstalled {
+  added: string[];
+  kept: string[];
+  without: [string, string][];
+}
+
 export type GenreFamily = "andean_mestizo" | "pacific" | "tropical" | "fusion";
 
 export interface GenreView {
@@ -512,6 +518,7 @@ export const api = {
   exportPattern: (id: string, path: string) => invoke<void>("export_pattern", { id, path }),
   learnPattern: (trackId: string, clipId: string, name: string, genre: string, patternBars: number, threshold: number) =>
     invoke<{ pattern: RhythmPattern; report: LearnReport }>("learn_pattern", { trackId, clipId, name, genre, patternBars, threshold }),
+  installDraftPatterns: () => invoke<DraftsInstalled>("install_draft_patterns"),
   identifyRhythm: (trackId: string, clipId: string) => invoke<IdentifyResult>("identify_rhythm", { trackId, clipId }),
   convertRhythm: (request: RhythmRequest) => invoke<ProjectView>("convert_rhythm", { request }),
   separateClip: (trackId: string, clipId: string, mode: SeparationMode) =>

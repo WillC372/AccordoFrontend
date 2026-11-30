@@ -1255,3 +1255,7 @@ dialog.modal::backdrop {
   height: 100%;
   background: var(--accent-gold);
 }
+
+.warning {
+  color: var(--state-warning);
+}
