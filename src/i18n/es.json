@@ -420,5 +420,7 @@
   "separate.mode_two": "Voz y acompañamiento (2 pistas)",
   "separate.mode_four": "Voz, batería, bajo y otros (4 pistas)",
   "separate.done_four": "Voz, batería, bajo y otros separados en cuatro pistas nuevas.",
-  "score.triplet": "Tresillo"
+  "score.triplet": "Tresillo",
+  "marks.verse": "Estrofa",
+  "marks.verse_n": "Estrofa {n}"
 }

@@ -267,6 +267,8 @@ export interface NoteEvent {
   dynamic?: Dynamic | null;
   lyric?: string | null;
   slur_to?: string | null;
+  /** Sílabas de las estrofas 2, 3…; "" = sin sílaba. */
+  more_verses?: string[];
 }
 
 export type Articulation = "staccato" | "accent" | "tenuto" | "marcato" | "fermata";

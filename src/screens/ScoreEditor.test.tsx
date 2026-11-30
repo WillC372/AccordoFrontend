@@ -4,7 +4,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
-import { ScoreEditor } from "./ScoreEditor";
+import { ScoreEditor, withVerse } from "./ScoreEditor";
 import { ToastProvider } from "../components/Toasts";
 import type { DomainCommand, NoteEvent, ProjectView, ScoreView } from "../lib/api";
 
@@ -297,4 +297,26 @@ test("tresillo: T escribe corcheas de 320 tics seguidas; el puntillo lo desactiv
   await user.keyboard(".");
   expect(screen.getByRole("button", { name: "Tresillo" })).toHaveAttribute("aria-pressed", "false");
   expect(screen.getByRole("button", { name: "Puntillo" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("letra: segunda estrofa sin tocar la primera", async () => {
+  const user = userEvent.setup();
+  const second: NoteEvent = { ...NOTE, id: "1f8fad5b-d9cb-469f-a165-70867728950e", start: 960 };
+  const { sent } = setup([{ ...NOTE, lyric: "Can-" }, second]);
+  await user.click(await screen.findByText("nota"));
+  await user.keyboard("l");
+  await user.selectOptions(await screen.findByLabelText("Estrofa"), "2");
+  const input = screen.getByLabelText("Sílaba de la nota seleccionada");
+  expect(input).toHaveValue("");
+  await user.type(input, "Mi{Enter}");
+  expect(sent.at(-1)).toMatchObject({ type: "replace_note", note: { id: NOTE.id, lyric: "Can-", more_verses: ["Mi"] } });
+  // La estrofa elegida se mantiene al pasar a la siguiente nota.
+  await user.type(screen.getByLabelText("Sílaba de la nota seleccionada"), "tie-{Enter}");
+  expect(sent.at(-1)).toMatchObject({ type: "replace_note", note: { id: second.id, more_verses: ["tie-"] } });
+});
+
+test("withVerse rellena y recorta estrofas vacías", () => {
+  expect(withVerse(NOTE, 3, "Sol")).toEqual({ more_verses: ["", "Sol"] });
+  expect(withVerse({ ...NOTE, more_verses: ["", "Sol"] }, 3, " ")).toEqual({ more_verses: [] });
+  expect(withVerse(NOTE, 1, " ")).toEqual({ lyric: null });
 });

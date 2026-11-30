@@ -176,30 +176,59 @@ function HarmonyDialog({
 }
 
 /** Escritura de letra: Enter guarda y pasa a la nota siguiente; Esc cierra. */
+/** Sílaba de la estrofa `verse` (desde 1) de una nota. */
+export function verseText(n: NoteEvent | null, verse: number): string {
+  if (!n) return "";
+  return (verse === 1 ? n.lyric : n.more_verses?.[verse - 2]) ?? "";
+}
+
+/** Cambia la sílaba de una estrofa y devuelve los campos a actualizar. */
+export function withVerse(n: NoteEvent, verse: number, text: string): Partial<NoteEvent> {
+  const value = text.trim();
+  if (verse === 1) return { lyric: value || null };
+  const more = [...(n.more_verses ?? [])];
+  while (more.length < verse - 1) more.push("");
+  more[verse - 2] = value;
+  while (more.length > 0 && more[more.length - 1] === "") more.pop();
+  return { more_verses: more };
+}
+
+export const MAX_VERSES = 4;
+
 function LyricDialog({
   open,
-  initial,
-  noteKey,
+  note,
   onClose,
   onSubmit,
 }: {
   open: boolean;
-  initial: string;
-  noteKey: string;
+  note: NoteEvent | null;
   onClose: () => void;
-  onSubmit: (text: string, advance: boolean) => void;
+  onSubmit: (text: string, verse: number, advance: boolean) => void;
 }) {
+  const [verse, setVerse] = useState(1);
+  const initial = verseText(note, verse);
   const [text, setText] = useState(initial);
-  useEffect(() => setText(initial), [initial, noteKey]);
+  useEffect(() => setText(initial), [initial, note?.id]);
   return (
     <Modal open={open} title={t("marks.lyric_title")} onClose={onClose}>
       <form
         style={{ display: "contents" }}
         onSubmit={(e) => {
           e.preventDefault();
-          onSubmit(text, true);
+          onSubmit(text, verse, true);
         }}
       >
+        <label className="field">
+          <span>{t("marks.verse")}</span>
+          <select className="select" value={verse} onChange={(e) => setVerse(Number(e.target.value))}>
+            {Array.from({ length: MAX_VERSES }, (_, i) => (
+              <option key={i} value={i + 1}>
+                {t("marks.verse_n", { n: i + 1 })}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="field">
           <span>{t("marks.lyric_label")}</span>
           <input className="input" autoFocus value={text} maxLength={40} onChange={(e) => setText(e.target.value)} />
@@ -209,7 +238,7 @@ function LyricDialog({
           <button type="button" className="btn" onClick={onClose}>
             {t("common.close")}
           </button>
-          <button type="button" className="btn" onClick={() => onSubmit(text, false)}>
+          <button type="button" className="btn" onClick={() => onSubmit(text, verse, false)}>
             {t("common.apply")}
           </button>
           <button type="submit" className="btn btn-primary">
@@ -718,11 +747,10 @@ export function ScoreEditor({
       <InstrumentPicker open={adding} onClose={() => setAdding(false)} onPick={addInstrument} />
       <LyricDialog
         open={lyricOpen && !!selectedNote}
-        initial={selectedNote?.lyric ?? ""}
-        noteKey={selectedNote?.id ?? ""}
+        note={selectedNote}
         onClose={() => setLyricOpen(false)}
-        onSubmit={(text, advance) => {
-          updateSelected({ lyric: text.trim() || null });
+        onSubmit={(text, verse, advance) => {
+          if (selectedNote) updateSelected(withVerse(selectedNote, verse, text));
           if (advance) selectNeighbour(1);
           else setLyricOpen(false);
         }}
