@@ -43,6 +43,17 @@ function setup() {
   mockIPC((cmd, args) => {
     calls.push({ cmd, args });
     if (cmd === "list_patterns") return [BAMBUCO, CUMBIA];
+    if (cmd === "list_genres")
+      return [
+        {
+          id: "pasillo", name: "Pasillo", family: "andean_mestizo", meters: [[3, 4]], tempo: null, lead: ["andean.requinto"], base: ["strings.guitar"],
+          description: "Se caracteriza por su compás ternario (3/4)", inferred: null, familyLead: [], familyBase: [], patterns: 0, validated: 0,
+        },
+        {
+          id: "tribal", name: "Tribal (tribal guarachero / andino)", family: "fusion", meters: [[4, 4]], tempo: [126, 130], lead: [], base: [],
+          description: "Pulso electrónico de house", inferred: "Compás 4/4 inferido de «four-on-the-floor»", familyLead: [], familyBase: [], patterns: 2, validated: 1,
+        },
+      ];
     if (cmd === "instrument_catalog")
       return [
         { id: "strings.electric_bass", name: "Bajo eléctrico", family: "strings", low: 28, high: 67, notes: "", staves: 1, transposing: true, needsValidation: false },
@@ -138,4 +149,20 @@ test("mezcla de ritmos por secciones y por capas", async () => {
       percussionInstrument: "percussion.drums",
     },
   });
+});
+
+test("catálogo de ritmos con las descripciones y aprender desde una ficha", async () => {
+  const user = userEvent.setup();
+  const { calls } = setup();
+  const catalog = await screen.findByRole("region", { name: "Catálogo de ritmos" });
+  expect(within(catalog).getByText("Pasillo")).toBeInTheDocument();
+  expect(within(catalog).getByText("Sin plantillas")).toBeInTheDocument();
+  expect(within(catalog).getByText("2 plantilla(s), 1 validada(s)")).toBeInTheDocument();
+  expect(within(catalog).getByText(/Inferido: Compás 4\/4/)).toBeInTheDocument();
+  expect(within(catalog).getByText(/≈126–130 BPM/)).toBeInTheDocument();
+  await user.click(within(catalog).getByText("Pasillo"));
+  await user.click(within(catalog).getAllByRole("button", { name: /Aprender este ritmo/ })[0]);
+  expect(screen.getByLabelText("Ritmo o género", { selector: "input[placeholder]" })).toHaveValue("Pasillo");
+  await user.click(screen.getByRole("button", { name: "Aprender" }));
+  await waitFor(() => expect(calls.find((c) => c.cmd === "learn_pattern")?.args).toMatchObject({ genre: "Pasillo" }));
 });

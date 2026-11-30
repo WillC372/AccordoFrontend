@@ -311,6 +311,7 @@ export interface RhythmPattern {
   id: string;
   name: string;
   genre: string;
+  genre_id?: string | null;
   meter: { numerator: number; denominator: number };
   bars: number;
   bass: { at: number; dur: number; degree: BassDegree; velocity: number }[];
@@ -319,6 +320,24 @@ export interface RhythmPattern {
   source: string | null;
   validated: boolean;
   notes: string;
+}
+
+export type GenreFamily = "andean_mestizo" | "pacific" | "tropical" | "fusion";
+
+export interface GenreView {
+  id: string;
+  name: string;
+  family: GenreFamily;
+  meters: [number, number][];
+  tempo: [number, number] | null;
+  lead: string[];
+  base: string[];
+  description: string;
+  inferred: string | null;
+  familyLead: string[];
+  familyBase: string[];
+  patterns: number;
+  validated: number;
 }
 
 export interface LearnReport {
@@ -443,6 +462,7 @@ export const api = {
     instrumentId: string,
     style: AccompanimentStyle,
   ) => invoke<ProjectView>("apply_accompaniment", { trackId, chords, instrumentId, style }),
+  listGenres: () => invoke<GenreView[]>("list_genres"),
   listPatterns: () => invoke<RhythmPattern[]>("list_patterns"),
   savePattern: (pattern: RhythmPattern) => invoke<void>("save_pattern", { pattern }),
   deletePattern: (id: string) => invoke<void>("delete_pattern", { id }),

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, Drum, Plus, Save, Sparkles, Trash2, Upload, Wand2 } from "lucide-react";
+import { BookOpen, Download, Drum, Plus, Save, Sparkles, Trash2, Upload, Wand2 } from "lucide-react";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import {
   api,
   newId,
+  type GenreView,
   type InstrumentView,
   type LearnReport,
   type ProjectView,
@@ -74,15 +75,21 @@ const METERS: [number, number][] = [
 export function Rhythms({ project, setProject }: { project: ProjectView; setProject: (p: ProjectView) => void }) {
   const [patterns, setPatterns] = useState<RhythmPattern[] | null>(null);
   const [editing, setEditing] = useState<RhythmPattern | null>(null);
-  const [learning, setLearning] = useState(false);
+  const [learning, setLearning] = useState<string | null>(null);
   const [report, setReport] = useState<LearnReport | null>(null);
+  const [genres, setGenres] = useState<GenreView[]>([]);
   const toast = useToast();
 
-  const reload = () =>
+  const reload = () => {
     api
+      .listGenres()
+      .then(setGenres)
+      .catch(() => setGenres([]));
+    return api
       .listPatterns()
       .then(setPatterns)
       .catch((e) => toast("error", errorMessage(e)));
+  };
   useEffect(() => {
     reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -131,7 +138,7 @@ export function Rhythms({ project, setProject }: { project: ProjectView; setProj
           <button className="btn" onClick={() => setEditing(newPattern(newId()))}>
             <Plus size={14} /> {t("rhythm.new")}
           </button>
-          <button className="btn" onClick={() => setLearning(true)} disabled={!project.tracks.some((tr) => tr.clipCount > 0)}>
+          <button className="btn" onClick={() => setLearning("")} disabled={!project.tracks.some((tr) => tr.clipCount > 0)}>
             <Sparkles size={14} /> {t("rhythm.learn")}
           </button>
           <button className="btn" onClick={importFile}>
@@ -169,8 +176,15 @@ export function Rhythms({ project, setProject }: { project: ProjectView; setProj
         <p className="small muted">{t("rhythm.library_note")}</p>
       </section>
 
+      <GenreCatalog
+        genres={genres}
+        canLearn={project.tracks.some((tr) => tr.clipCount > 0)}
+        onLearn={(g) => setLearning(g.name)}
+      />
+
       {editing && (
         <PatternEditor
+          genres={genres}
           key={editing.id}
           pattern={editing}
           report={report}
@@ -189,11 +203,13 @@ export function Rhythms({ project, setProject }: { project: ProjectView; setProj
       <ConvertPanel project={project} patterns={patterns ?? []} setProject={setProject} />
 
       <LearnDialog
-        open={learning}
+        open={learning !== null}
+        initialGenre={learning ?? ""}
+        genres={genres}
         project={project}
-        onClose={() => setLearning(false)}
+        onClose={() => setLearning(null)}
         onLearned={(p, r) => {
-          setLearning(false);
+          setLearning(null);
           setReport(r);
           setEditing(p);
         }}
@@ -203,11 +219,13 @@ export function Rhythms({ project, setProject }: { project: ProjectView; setProj
 }
 
 function PatternEditor({
+  genres,
   pattern,
   report,
   onCancel,
   onSaved,
 }: {
+  genres: GenreView[];
   pattern: RhythmPattern;
   report: LearnReport | null;
   onCancel: () => void;
@@ -286,7 +304,21 @@ function PatternEditor({
       <div className="row">
         <label className="field">
           <span>{t("rhythm.genre")}</span>
-          <input className="input" value={meta.genre} maxLength={80} onChange={(e) => setMeta({ ...meta, genre: e.target.value })} />
+          <input
+            className="input"
+            list="genre-names"
+            value={meta.genre}
+            maxLength={80}
+            onChange={(e) => {
+              const g = genres.find((x) => x.name === e.target.value);
+              setMeta({ ...meta, genre: e.target.value, genre_id: g ? g.id : null });
+            }}
+          />
+          <datalist id="genre-names">
+            {genres.map((g) => (
+              <option key={g.id} value={g.name} />
+            ))}
+          </datalist>
         </label>
         <label className="field">
           <span>{t("rhythm.name")}</span>
@@ -405,11 +437,15 @@ function PatternEditor({
 
 function LearnDialog({
   open,
+  initialGenre,
+  genres,
   project,
   onClose,
   onLearned,
 }: {
   open: boolean;
+  initialGenre: string;
+  genres: GenreView[];
   project: ProjectView;
   onClose: () => void;
   onLearned: (p: RhythmPattern, r: LearnReport) => void;
@@ -419,7 +455,8 @@ function LearnDialog({
     [project],
   );
   const [choice, setChoice] = useState(0);
-  const [genre, setGenre] = useState("");
+  const [genre, setGenre] = useState(initialGenre);
+  useEffect(() => setGenre(initialGenre), [initialGenre]);
   const [name, setName] = useState("Base");
   const [bars, setBars] = useState(1);
   const [threshold, setThreshold] = useState(0.5);
@@ -453,7 +490,12 @@ function LearnDialog({
       <div className="row">
         <label className="field">
           <span>{t("rhythm.genre")}</span>
-          <input className="input" value={genre} disabled={busy} maxLength={80} placeholder={t("rhythm.genre_placeholder")} onChange={(e) => setGenre(e.target.value)} />
+          <input className="input" list="learn-genre-names" value={genre} disabled={busy} maxLength={80} placeholder={t("rhythm.genre_placeholder")} onChange={(e) => setGenre(e.target.value)} />
+          <datalist id="learn-genre-names">
+            {genres.map((g) => (
+              <option key={g.id} value={g.name} />
+            ))}
+          </datalist>
         </label>
         <label className="field">
           <span>{t("rhythm.name")}</span>
@@ -676,6 +718,52 @@ function ConvertPanel({ project, patterns, setProject }: { project: ProjectView;
           </div>
         </>
       )}
+    </section>
+  );
+}
+
+const FAMILY_ORDER = ["andean_mestizo", "pacific", "tropical", "fusion"] as const;
+
+/** Catálogo de ritmos con las descripciones de la persona usuaria. */
+function GenreCatalog({ genres, canLearn, onLearn }: { genres: GenreView[]; canLearn: boolean; onLearn: (g: GenreView) => void }) {
+  if (genres.length === 0) return null;
+  return (
+    <section className="panel genre-catalog" aria-labelledby="genre-catalog-title">
+      <h2 id="genre-catalog-title">
+        <BookOpen size={18} /> {t("genre.title")}
+      </h2>
+      <p className="small muted">{t("genre.note")}</p>
+      {FAMILY_ORDER.map((f) => (
+        <div key={f}>
+          <h3 className="small muted">{t(`genre.family.${f}`)}</h3>
+          <ul className="list">
+            {genres
+              .filter((g) => g.family === f)
+              .map((g) => (
+                <li key={g.id} className="genre-item">
+                  <details>
+                    <summary>
+                      <strong>{g.name}</strong>
+                      <span className="small muted">
+                        {" · "}
+                        {g.meters.length > 0 ? g.meters.map(([n, d]) => `${n}/${d}`).join(t("genre.or")) : t("genre.meter_unknown")}
+                        {g.tempo ? ` · ${t("genre.tempo", { min: g.tempo[0], max: g.tempo[1] })}` : ""}
+                      </span>
+                      <span className={`badge ${g.validated > 0 ? "" : "warn"}`}>
+                        {g.patterns === 0 ? t("genre.no_patterns") : t("genre.patterns", { n: g.patterns, v: g.validated })}
+                      </span>
+                    </summary>
+                    <p className="small">«{g.description}»</p>
+                    {g.inferred && <p className="small muted">{t("genre.inferred", { text: g.inferred })}</p>}
+                    <button className="btn" disabled={!canLearn} onClick={() => onLearn(g)}>
+                      <Sparkles size={14} /> {t("genre.learn")}
+                    </button>
+                  </details>
+                </li>
+              ))}
+          </ul>
+        </div>
+      ))}
     </section>
   );
 }

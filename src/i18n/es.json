@@ -464,7 +464,7 @@
   "rhythm.threshold_loose": "Flexible (aparece en 35 % de los compases)",
   "rhythm.threshold_normal": "Normal (en la mitad de los compases)",
   "rhythm.threshold_strict": "Estricta (en 3 de cada 4 compases)",
-  "rhythm.learn_note": "Antes, fija el tempo y el compás del proyecto como los de la canción y coloca el clip en el editor de audio para que su primer tiempo fuerte caiga en una barra de compás. ACCORDO separa la batería, el bajo y el resto, detecta los golpes y las notas del bajo en cada compás y conserva lo que se repite. Elige un fragmento con el ritmo estable (sin intro ni cambios). Tarda aproximadamente lo mismo que dura el clip.",
+  "rhythm.learn_note": "Antes, fija el tempo y el compás del proyecto como los de la canción y coloca el clip para que su primer tiempo fuerte caiga en una barra. Si la canción solo está en internet, reprodúcela en tu computador y grábala con «Grabar» en el editor de audio eligiendo como entrada «Mezcla estéreo» (o un micrófono cerca del parlante). ACCORDO separa batería, bajo y resto, detecta golpes y notas del bajo en cada compás y conserva lo que se repite; solo se guarda el patrón rítmico. Elige un fragmento con el ritmo estable. Tarda aproximadamente lo que dura el clip.",
   "rhythm.learn_run": "Aprender",
   "rhythm.learning": "Analizando…",
   "rhythm.convert": "Cambiar o mezclar ritmos",
@@ -502,5 +502,18 @@
   "credits.needs_arrangement": "requiere un arreglo",
   "rights.locked": "Propietario fijado por la obra registrada: puedes cambiar el estado (p. ej. al obtener un permiso), pero no el autor",
   "error.rights.owner_locked": "Es una obra registrada: su propietario no se puede cambiar ni quitar, ni se pueden añadir otros compositores o letristas.",
-  "error.rights.arranger_without_arrangement": "Solo se puede acreditar un arreglista cuando hay un arreglo (acompañamiento, cambio de ritmo, segunda voz o una parte escrita por ti)."
+  "error.rights.arranger_without_arrangement": "Solo se puede acreditar un arreglista cuando hay un arreglo (acompañamiento, cambio de ritmo, segunda voz o una parte escrita por ti).",
+  "genre.title": "Catálogo de ritmos",
+  "genre.note": "Fichas con tus descripciones (citadas tal cual). Los datos que no indicaste quedan vacíos y lo inferido se señala. Los patrones de cada ritmo salen de grabaciones de referencia: aprende uno desde un clip o créalo en la cuadrícula.",
+  "genre.family.andean_mestizo": "Andinos y mestizos (Nariño y sierra de Ecuador)",
+  "genre.family.pacific": "Afrodescendientes del Pacífico",
+  "genre.family.tropical": "Tropicales",
+  "genre.family.fusion": "Fusiones modernas y electrónicas",
+  "genre.or": " o ",
+  "genre.meter_unknown": "compás sin indicar",
+  "genre.tempo": "≈{min}–{max} BPM",
+  "genre.no_patterns": "Sin plantillas",
+  "genre.patterns": "{n} plantilla(s), {v} validada(s)",
+  "genre.inferred": "Inferido: {text}",
+  "genre.learn": "Aprender este ritmo de un clip…"
 }
