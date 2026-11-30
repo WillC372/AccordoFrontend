@@ -278,3 +278,23 @@ test("armonizar: muestra los acordes sugeridos, permite cambiarlos y crea el aco
   });
   expect(await screen.findByText(/Acompañamiento creado/)).toBeInTheDocument();
 });
+
+test("tresillo: T escribe corcheas de 320 tics seguidas; el puntillo lo desactiva", async () => {
+  const user = userEvent.setup();
+  const { sent } = setup([]);
+  await screen.findByText("nota");
+  await user.keyboard("3t");
+  expect(screen.getByRole("button", { name: "Tresillo" })).toHaveAttribute("aria-pressed", "true");
+  await user.keyboard("c");
+  await user.keyboard("d");
+  await user.keyboard("e");
+  const starts = sent.map((c) => (c as Extract<DomainCommand, { type: "insert_note" }>).note);
+  expect(starts.map((n) => [n.start, n.duration])).toEqual([
+    [0, 320],
+    [320, 320],
+    [640, 320],
+  ]);
+  await user.keyboard(".");
+  expect(screen.getByRole("button", { name: "Tresillo" })).toHaveAttribute("aria-pressed", "false");
+  expect(screen.getByRole("button", { name: "Puntillo" })).toHaveAttribute("aria-pressed", "true");
+});

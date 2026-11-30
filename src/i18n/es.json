@@ -212,7 +212,7 @@
   "score.out_of_range": "Fuera del registro",
   "score.empty_title": "No hay pistas de instrumento",
   "score.empty_body": "Añade un instrumento para escribir su partitura.",
-  "score.keyboard_hint": "Clic en un compás y escribe con las letras A–G (La–Sol) · Mayús+letra añade al acorde · 2–6 duración · «.» puntillo · 0 silencio · ↑↓ cambia la nota (Mayús: alteración, Ctrl: octava) · ←→ recorre · Supr borra",
+  "score.keyboard_hint": "Clic en un compás y escribe con las letras A–G (La–Sol) · Mayús+letra añade al acorde · 2–6 duración · «.» puntillo · T tresillo · 0 silencio · ↑↓ cambia la nota (Mayús: alteración, Ctrl: octava) · ←→ recorre · Supr borra",
   "score.paper": "Partitura",
   "score.render_error": "No se pudo dibujar la partitura.",
   "score.pick_title": "Añadir instrumento",
@@ -419,5 +419,6 @@
   "separate.mode": "Pistas",
   "separate.mode_two": "Voz y acompañamiento (2 pistas)",
   "separate.mode_four": "Voz, batería, bajo y otros (4 pistas)",
-  "separate.done_four": "Voz, batería, bajo y otros separados en cuatro pistas nuevas."
+  "separate.done_four": "Voz, batería, bajo y otros separados en cuatro pistas nuevas.",
+  "score.triplet": "Tresillo"
 }

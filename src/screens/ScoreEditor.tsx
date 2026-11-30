@@ -252,6 +252,8 @@ export function ScoreEditor({
   const [renderError, setRenderError] = useState(false);
   const [duration, setDuration] = useState(960);
   const [dotted, setDotted] = useState(false);
+  /** Tresillo: la figura dura 2/3 de su valor. Excluye el puntillo. */
+  const [triplet, setTriplet] = useState(false);
   const [cursor, setCursor] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -312,7 +314,7 @@ export function ScoreEditor({
 
   const notes = useMemo(() => score?.notes ?? [], [score]);
   const selectedNote = notes.find((n) => n.id === selected) ?? null;
-  const step = dotted ? (duration * 3) / 2 : duration;
+  const step = triplet ? (duration * 2) / 3 : dotted ? (duration * 3) / 2 : duration;
 
   const written = useCallback(
     (concert: SpelledPitch): SpelledPitch => (score ? transpose(concert, inverse(score.transposition)) ?? concert : concert),
@@ -454,7 +456,12 @@ export function ScoreEditor({
         setDuration(DURATIONS.find((d) => d.key === key)!.ticks);
       } else if (key === ".") {
         e.preventDefault();
+        setTriplet(false);
         setDotted((d) => !d);
+      } else if (key.toLowerCase() === "t" && !e.ctrlKey) {
+        e.preventDefault();
+        setDotted(false);
+        setTriplet((v) => !v);
       } else if ((key === "0" || key.toLowerCase() === "r") && !e.ctrlKey) {
         e.preventDefault();
         setSelected(null);
@@ -595,9 +602,24 @@ export function ScoreEditor({
             aria-pressed={dotted}
             title={`${t("score.dot")} (.)`}
             aria-label={t("score.dot")}
-            onClick={() => setDotted(!dotted)}
+            onClick={() => {
+              setTriplet(false);
+              setDotted(!dotted);
+            }}
           >
             •
+          </button>
+          <button
+            className={`btn icon-btn toggle ${triplet ? "on" : ""}`}
+            aria-pressed={triplet}
+            title={`${t("score.triplet")} (T)`}
+            aria-label={t("score.triplet")}
+            onClick={() => {
+              setDotted(false);
+              setTriplet(!triplet);
+            }}
+          >
+            3
           </button>
         </div>
         <button className="btn" onClick={() => window.print()} disabled={!pages} title={t("score.print_hint")}>
