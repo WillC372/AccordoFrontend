@@ -67,6 +67,24 @@ function setup() {
         report: { barsAnalyzed: 12, drums: 0.9, harmony: 0.75, bass: 0.8 },
       };
     if (cmd === "convert_rhythm") return project();
+    if (cmd === "identify_rhythm")
+      return {
+        source: "ref.wav",
+        windows: 9,
+        summary: ["Se compararon 2 plantilla(s) con 9 tramo(s).", "Lo más parecido: Bambuco sureño («Base») con 82 %."],
+        candidates: [
+          {
+            patternId: "p-bam", name: "Base", genre: "Bambuco sureño", genreId: "bambuco_sureno", meter: [6, 8], validated: false, score: 0.82,
+            pulseBpm: 92, coverage: 0.9, layers: [],
+            explanation: ["Bambuco sureño · Base (6/8): coincidencia 82 %.", "Bombo: 90 %. Coinciden: pulso 1."],
+          },
+          {
+            patternId: "p-cum", name: "Base", genre: "Cumbia", genreId: null, meter: [2, 4], validated: true, score: 0.4,
+            pulseBpm: 140, coverage: 0.6, layers: [],
+            explanation: ["Cumbia · Base (2/4): coincidencia 40 %.", "Caja: 20 %. En la plantilla pero no se oye: pulso 2."],
+          },
+        ],
+      };
     if (cmd === "auto_arrange")
       return { project: project(), report: ["Ritmo: Bambuco sureño, con la plantilla «Base» (6/8, 1 compás(es)).", "Sin percusión: la plantilla no tiene golpes de percusión."] };
     return null;
@@ -184,4 +202,24 @@ test("arreglo automático: envía melodía, plantilla y segunda voz y explica el
   const dialog = await screen.findByRole("dialog", { name: "Qué se hizo y por qué" });
   expect(within(dialog).getAllByRole("listitem")).toHaveLength(2);
   expect(within(dialog).getByText(/Sin percusión/)).toBeInTheDocument();
+});
+
+test("identificar ritmo: compara el clip con las plantillas y explica el resultado", async () => {
+  const user = userEvent.setup();
+  const { calls } = setup();
+  await screen.findByText("Cumbia");
+  await user.click(screen.getByRole("button", { name: /Identificar ritmo/ }));
+  const dialog = screen.getByRole("dialog", { name: "Identificar el ritmo de una canción" });
+  await user.click(within(dialog).getByRole("button", { name: "Identificar" }));
+  const list = await within(dialog).findByRole("list", { name: "Plantillas de más a menos parecida" });
+  expect(calls.find((c) => c.cmd === "identify_rhythm")?.args).toEqual({ trackId: "t2", clipId: "c0" });
+  expect(within(dialog).getByText(/Lo más parecido: Bambuco sureño/)).toBeInTheDocument();
+  const items = within(list).getAllByRole("listitem").filter((li) => li.parentElement === list);
+  expect(items).toHaveLength(2);
+  expect(within(items[0]).getByText("82 %")).toBeInTheDocument();
+  expect(within(items[0]).getByText(/Coinciden: pulso 1/)).toBeInTheDocument();
+  // El primero va abierto; los demás se abren al pulsar.
+  expect(items[0].querySelector("details")).toHaveAttribute("open");
+  expect(items[1].querySelector("details")).not.toHaveAttribute("open");
+  expect(within(dialog).getByRole("button", { name: "Volver a identificar" })).toBeEnabled();
 });

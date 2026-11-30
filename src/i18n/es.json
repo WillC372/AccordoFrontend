@@ -533,5 +533,15 @@
   "voice.apply": "Crear segunda voz",
   "cmd.second_voice": "crear segunda voz",
   "cmd.auto_arrange": "arreglo automático",
-  "error.arrange.empty": "La segunda voz no cabe en el registro de ese instrumento."
+  "error.arrange.empty": "La segunda voz no cabe en el registro de ese instrumento.",
+  "identify.button": "Identificar ritmo…",
+  "identify.title": "Identificar el ritmo de una canción",
+  "identify.note": "ACCORDO separa batería, bajo y resto, detecta los ataques de cada capa y compara la grabación con cada plantilla de tu biblioteca, por tramos de 6 s y buscando el tempo y el compás de arranque que mejor encajan. Te dice cuál se parece más y por qué: qué golpes coinciden, cuáles faltan y qué separa a los ritmos parecidos. Solo reconoce ritmos que tengan plantilla, y no hace falta alinear el clip ni fijar el tempo. Analiza hasta 120 s; tarda aproximadamente lo que dura el fragmento.",
+  "identify.run": "Identificar",
+  "identify.again": "Volver a identificar",
+  "identify.summary": "Resumen",
+  "identify.candidates": "Plantillas de más a menos parecida",
+  "identify.score": "Coincidencia {n} %",
+  "error.style.no_patterns": "No hay plantillas de ritmo con qué comparar. Crea o aprende al menos una.",
+  "error.style.too_short": "El clip es demasiado corto: aprender un ritmo necesita al menos dos compases completos e identificarlo, al menos 4 segundos."
 }

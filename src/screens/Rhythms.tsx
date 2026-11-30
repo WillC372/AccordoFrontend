@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, Download, Drum, Plus, Save, Sparkles, Trash2, Upload, Wand2 } from "lucide-react";
+import { BookOpen, Download, Drum, Plus, Save, Search, Sparkles, Trash2, Upload, Wand2 } from "lucide-react";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import {
   api,
@@ -9,6 +9,7 @@ import {
   type LearnReport,
   type ProjectView,
   type RhythmPattern,
+  type IdentifyResult,
   type RhythmSection,
   type VoiceInterval,
 } from "../lib/api";
@@ -78,6 +79,7 @@ export function Rhythms({ project, setProject }: { project: ProjectView; setProj
   const [patterns, setPatterns] = useState<RhythmPattern[] | null>(null);
   const [editing, setEditing] = useState<RhythmPattern | null>(null);
   const [learning, setLearning] = useState<string | null>(null);
+  const [identifying, setIdentifying] = useState(false);
   const [report, setReport] = useState<LearnReport | null>(null);
   const [genres, setGenres] = useState<GenreView[]>([]);
   const toast = useToast();
@@ -143,6 +145,9 @@ export function Rhythms({ project, setProject }: { project: ProjectView; setProj
           <button className="btn" onClick={() => setLearning("")} disabled={!project.tracks.some((tr) => tr.clipCount > 0)}>
             <Sparkles size={14} /> {t("rhythm.learn")}
           </button>
+          <button className="btn" onClick={() => setIdentifying(true)} disabled={!project.tracks.some((tr) => tr.clipCount > 0) || !patterns?.length}>
+            <Search size={14} /> {t("identify.button")}
+          </button>
           <button className="btn" onClick={importFile}>
             <Upload size={14} /> {t("rhythm.import")}
           </button>
@@ -205,6 +210,8 @@ export function Rhythms({ project, setProject }: { project: ProjectView; setProj
       <AutoArrangePanel project={project} patterns={patterns ?? []} setProject={setProject} />
 
       <ConvertPanel project={project} patterns={patterns ?? []} setProject={setProject} />
+
+      <IdentifyDialog open={identifying} project={project} onClose={() => setIdentifying(false)} />
 
       <LearnDialog
         open={learning !== null}
@@ -533,6 +540,91 @@ function LearnDialog({
         </button>
         <button className="btn btn-primary" disabled={busy || clips.length === 0 || !name.trim()} onClick={run}>
           {busy ? t("rhythm.learning") : t("rhythm.learn_run")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Identifica el ritmo de un clip frente a las plantillas y explica por qué. */
+function IdentifyDialog({ open, project, onClose }: { open: boolean; project: ProjectView; onClose: () => void }) {
+  const clips = useMemo(
+    () => project.tracks.flatMap((tr) => tr.clips.map((c, i) => ({ track: tr.id, clip: c.id, label: `${tr.name}${tr.clips.length > 1 ? ` · ${i + 1}` : ""}` }))),
+    [project],
+  );
+  const [choice, setChoice] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<IdentifyResult | null>(null);
+  const toast = useToast();
+  const run = async () => {
+    const c = clips[choice];
+    if (!c) return;
+    setBusy(true);
+    setResult(null);
+    try {
+      setResult(await api.identifyRhythm(c.track, c.clip));
+    } catch (e) {
+      toast("error", errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const close = () => {
+    if (busy) return;
+    setResult(null);
+    onClose();
+  };
+  return (
+    <Modal open={open} title={t("identify.title")} onClose={close}>
+      <label className="field">
+        <span>{t("rhythm.learn_clip")}</span>
+        <select className="select" value={choice} disabled={busy} onChange={(e) => setChoice(Number(e.target.value))}>
+          {clips.map((c, i) => (
+            <option key={c.clip} value={i}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!result && <p className="small muted">{t("identify.note")}</p>}
+      {result && (
+        <div className="identify-result">
+          <ul className="arrange-report" aria-label={t("identify.summary")}>
+            {result.summary.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+          <ol className="identify-candidates" aria-label={t("identify.candidates")}>
+            {result.candidates.map((c, i) => (
+              <li key={c.patternId}>
+                <details open={i === 0}>
+                  <summary>
+                    <span className="grow">
+                      <strong>{c.genre || t("rhythm.no_genre")}</strong> · {c.name} ({c.meter[0]}/{c.meter[1]})
+                    </span>
+                    <span className="identify-score" aria-label={t("identify.score", { n: Math.round(c.score * 100) })}>
+                      <span className="identify-bar" style={{ width: `${Math.round(c.score * 100)}%` }} />
+                    </span>
+                    <span className="small">{Math.round(c.score * 100)} %</span>
+                    {!c.validated && <span className="badge warn">{t("rhythm.unvalidated")}</span>}
+                  </summary>
+                  <ul className="arrange-report small">
+                    {c.explanation.slice(1).map((line, k) => (
+                      <li key={k}>{line}</li>
+                    ))}
+                  </ul>
+                </details>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      <div className="modal-actions">
+        <button className="btn" disabled={busy} onClick={close}>
+          {t("common.close")}
+        </button>
+        <button className="btn btn-primary" disabled={busy || clips.length === 0} onClick={run}>
+          {busy ? t("rhythm.learning") : result ? t("identify.again") : t("identify.run")}
         </button>
       </div>
     </Modal>

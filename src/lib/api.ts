@@ -329,6 +329,37 @@ export interface ArrangeResult {
   report: string[];
 }
 
+export interface LayerMatch {
+  layer: string;
+  score: number;
+  matched: string[];
+  missing: string[];
+  extra: string[];
+  inPattern: boolean;
+  inAudio: boolean;
+}
+
+export interface RhythmCandidate {
+  patternId: string;
+  name: string;
+  genre: string;
+  genreId: string | null;
+  meter: [number, number];
+  validated: boolean;
+  score: number;
+  pulseBpm: number;
+  coverage: number;
+  layers: LayerMatch[];
+  explanation: string[];
+}
+
+export interface IdentifyResult {
+  candidates: RhythmCandidate[];
+  summary: string[];
+  windows: number;
+  source: string;
+}
+
 export type GenreFamily = "andean_mestizo" | "pacific" | "tropical" | "fusion";
 
 export interface GenreView {
@@ -481,6 +512,7 @@ export const api = {
   exportPattern: (id: string, path: string) => invoke<void>("export_pattern", { id, path }),
   learnPattern: (trackId: string, clipId: string, name: string, genre: string, patternBars: number, threshold: number) =>
     invoke<{ pattern: RhythmPattern; report: LearnReport }>("learn_pattern", { trackId, clipId, name, genre, patternBars, threshold }),
+  identifyRhythm: (trackId: string, clipId: string) => invoke<IdentifyResult>("identify_rhythm", { trackId, clipId }),
   convertRhythm: (request: RhythmRequest) => invoke<ProjectView>("convert_rhythm", { request }),
   separateClip: (trackId: string, clipId: string, mode: SeparationMode) =>
     invoke<ProjectView>("separate_clip", { trackId, clipId, mode }),
