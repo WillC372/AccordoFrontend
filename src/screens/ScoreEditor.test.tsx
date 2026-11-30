@@ -67,6 +67,7 @@ function setup(notes: NoteEvent[] = [NOTE], kind: "instrument" | "none" = "instr
       return { chords: [options(0)[0], options(3840)[4]], options: [options(0), options(3840)] };
     }
     if (cmd === "apply_accompaniment") return project();
+    if (cmd === "second_voice") return { project: project(), report: ["Segunda voz en terceras por debajo tocada por Violín: 1 nota(s) en paralelo."] };
     if (cmd === "add_instrument_track") return { ...project(), tracks: [...project().tracks, { ...project().tracks[0], id: "t2", name: "Quena", instrumentId: (args as { instrumentId: string }).instrumentId }] };
     return null;
   });
@@ -319,4 +320,28 @@ test("withVerse rellena y recorta estrofas vacías", () => {
   expect(withVerse(NOTE, 3, "Sol")).toEqual({ more_verses: ["", "Sol"] });
   expect(withVerse({ ...NOTE, more_verses: ["", "Sol"] }, 3, " ")).toEqual({ more_verses: [] });
   expect(withVerse(NOTE, 1, " ")).toEqual({ lyric: null });
+});
+
+test("segunda voz: envía intervalo e instrumento y muestra la explicación", async () => {
+  const user = userEvent.setup();
+  const calls: { cmd: string; args: unknown }[] = [];
+  const { setProject } = setup();
+  const base = (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__;
+  const original = base.invoke;
+  base.invoke = (c, a) => {
+    calls.push({ cmd: c, args: a });
+    return original(c, a);
+  };
+  await screen.findByText("nota");
+  await user.click(screen.getByRole("button", { name: "Segunda voz…" }));
+  // El clarinete de la pista no está en el catálogo simulado: se elige el primero que sí está.
+  const instrument = await screen.findByLabelText("Instrumento");
+  await waitFor(() => expect(instrument).toHaveValue("andean.quena"));
+  await user.selectOptions(screen.getByLabelText("Intervalo"), "sixth_below");
+  await user.selectOptions(instrument, "strings.violin");
+  await user.click(screen.getByRole("button", { name: "Crear segunda voz" }));
+  await waitFor(() => expect(setProject).toHaveBeenCalled());
+  expect(calls.find((c) => c.cmd === "second_voice")?.args).toEqual({ trackId: "t1", interval: "sixth_below", instrumentId: "strings.violin" });
+  const dialog = await screen.findByRole("dialog", { name: "Qué se hizo y por qué" });
+  expect(within(dialog).getByText(/tocada por Violín/)).toBeInTheDocument();
 });

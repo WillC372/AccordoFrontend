@@ -484,6 +484,8 @@ h3 {
 
 .badge {
   display: inline-flex;
+  flex: none;
+  align-self: center;
   align-items: center;
   gap: var(--space-1);
   padding: 2px var(--space-2);
@@ -1199,4 +1201,12 @@ dialog.modal::backdrop {
 
 .genre-item summary .badge {
   margin-left: auto;
+}
+
+.arrange-report {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-4);
 }

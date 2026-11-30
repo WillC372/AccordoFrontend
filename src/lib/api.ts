@@ -322,6 +322,13 @@ export interface RhythmPattern {
   notes: string;
 }
 
+export type VoiceInterval = "third_below" | "sixth_below" | "third_above";
+
+export interface ArrangeResult {
+  project: ProjectView;
+  report: string[];
+}
+
 export type GenreFamily = "andean_mestizo" | "pacific" | "tropical" | "fusion";
 
 export interface GenreView {
@@ -462,6 +469,10 @@ export const api = {
     instrumentId: string,
     style: AccompanimentStyle,
   ) => invoke<ProjectView>("apply_accompaniment", { trackId, chords, instrumentId, style }),
+  secondVoice: (trackId: string, interval: VoiceInterval, instrumentId: string) =>
+    invoke<ArrangeResult>("second_voice", { trackId, interval, instrumentId }),
+  autoArrange: (request: { melody: string; pattern: string; secondVoice: VoiceInterval | null }) =>
+    invoke<ArrangeResult>("auto_arrange", { request }),
   listGenres: () => invoke<GenreView[]>("list_genres"),
   listPatterns: () => invoke<RhythmPattern[]>("list_patterns"),
   savePattern: (pattern: RhythmPattern) => invoke<void>("save_pattern", { pattern }),

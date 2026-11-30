@@ -16,12 +16,14 @@ import {
   type AccompanimentStyle,
   type ChordChoice,
   type HarmonyView,
+  type VoiceInterval,
 } from "../lib/api";
 import { errorMessage, t } from "../i18n";
 import { inverse, midi, nameEs, nearestPitch, stepBy, transpose } from "../lib/pitch";
 import { renderMei } from "../lib/verovio";
 import { Modal } from "../components/Modal";
 import { useToast } from "../components/Toasts";
+import { ArrangeReport } from "../components/ArrangeReport";
 
 type Run = (cmd: DomainCommand) => Promise<void>;
 
@@ -50,6 +52,84 @@ const ALTER: Record<number, string> = { [-2]: "𝄫", [-1]: "♭", 0: "", 1: "�
 export function chordName(c: ChordChoice): string {
   const root = `${STEP_ES[c.root.step]}${ALTER[c.root.alter] ?? ""}`;
   return root + (c.quality === "minor" ? " m" : c.quality === "diminished" ? "°" : "");
+}
+
+/** Segunda voz en terceras o sextas para la melodía de la pista. */
+function SecondVoiceDialog({
+  defaultInstrument,
+  onClose,
+  onApply,
+}: {
+  defaultInstrument: string | null;
+  onClose: () => void;
+  onApply: (interval: VoiceInterval, instrumentId: string) => Promise<void>;
+}) {
+  const [interval, setInterval] = useState<VoiceInterval>("third_below");
+  const [catalog, setCatalog] = useState<InstrumentView[] | null>(null);
+  const [instrument, setInstrument] = useState(defaultInstrument ?? "");
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  useEffect(() => {
+    api
+      .instrumentCatalog()
+      .then((list) => {
+        const melodic = list.filter((i) => i.family !== "percussion");
+        setCatalog(melodic);
+        // El valor elegido debe existir en la lista que se muestra.
+        setInstrument((cur) => (melodic.some((i) => i.id === cur) ? cur : (melodic[0]?.id ?? "")));
+      })
+      .catch(() => setCatalog([]));
+  }, []);
+  const apply = async () => {
+    setBusy(true);
+    try {
+      await onApply(interval, instrument);
+    } catch (e) {
+      toast("error", errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal open title={t("voice.title")} onClose={busy ? () => {} : onClose}>
+      <div className="row">
+        <label className="field">
+          <span>{t("voice.interval")}</span>
+          <select className="select" value={interval} onChange={(e) => setInterval(e.target.value as VoiceInterval)}>
+            <option value="third_below">{t("voice.third_below")}</option>
+            <option value="sixth_below">{t("voice.sixth_below")}</option>
+            <option value="third_above">{t("voice.third_above")}</option>
+          </select>
+        </label>
+        <label className="field">
+          <span>{t("voice.instrument")}</span>
+          <select className="select" value={instrument} onChange={(e) => setInstrument(e.target.value)}>
+            {FAMILIES.map((f) => (
+              <optgroup key={f} label={t(`family.${f}`)}>
+                {(catalog ?? [])
+                  .filter((i) => i.family === f)
+                  .map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {i.name}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+            {!catalog && <option value={instrument}>{t("common.loading")}</option>}
+          </select>
+        </label>
+      </div>
+      <p className="small muted">{t("voice.note")}</p>
+      <div className="modal-actions">
+        <button className="btn" disabled={busy} onClick={onClose}>
+          {t("common.cancel")}
+        </button>
+        <button className="btn btn-primary" disabled={busy || !catalog || !instrument} onClick={apply}>
+          {t("voice.apply")}
+        </button>
+      </div>
+    </Modal>
+  );
 }
 
 /** Armonización sugerida y creación de una pista de acompañamiento. */
@@ -438,6 +518,8 @@ export function ScoreEditor({
 
   const [lyricOpen, setLyricOpen] = useState(false);
   const [harmonizing, setHarmonizing] = useState(false);
+  const [voicing, setVoicing] = useState(false);
+  const [report, setReport] = useState<string[] | null>(null);
   /** Nota inicial de una ligadura de expresión a la espera de su nota final. */
   const [slurFrom, setSlurFrom] = useState<string | null>(null);
 
@@ -474,7 +556,7 @@ export function ScoreEditor({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
-      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || adding || changing || target || lyricOpen || harmonizing || !score) return;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || adding || changing || target || lyricOpen || harmonizing || voicing || report !== null || !score) return;
       const key = e.key;
       const letter = key.toUpperCase();
       if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[A-G]$/.test(letter) && key.length === 1) {
@@ -521,7 +603,7 @@ export function ScoreEditor({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [score, adding, changing, target, lyricOpen, harmonizing, slurFrom, insert, cursor, step, selectedNote, changePitch, selectNeighbour, trackId, run]);
+  }, [score, adding, changing, target, lyricOpen, harmonizing, voicing, report, slurFrom, insert, cursor, step, selectedNote, changePitch, selectNeighbour, trackId, run]);
 
   const onScoreClick = (e: React.MouseEvent) => {
     const root = container.current;
@@ -610,6 +692,9 @@ export function ScoreEditor({
         </button>
         <button className="btn" onClick={() => setHarmonizing(true)} disabled={!score || notes.length === 0}>
           {t("harmony.button")}
+        </button>
+        <button className="btn" onClick={() => setVoicing(true)} disabled={!score || notes.length === 0}>
+          {t("voice.button")}
         </button>
         <span className="toolbar-sep" aria-hidden />
         <div className="duration-group" role="radiogroup" aria-label={t("score.duration")}>
@@ -763,6 +848,19 @@ export function ScoreEditor({
           setTarget(inst);
         }}
       />
+      {trackId && voicing && (
+        <SecondVoiceDialog
+          defaultInstrument={project.tracks.find((tr) => tr.id === trackId)?.instrumentId ?? null}
+          onClose={() => setVoicing(false)}
+          onApply={async (interval, instrument) => {
+            const r = await api.secondVoice(trackId, interval, instrument);
+            setProject(r.project);
+            setVoicing(false);
+            setReport(r.report);
+          }}
+        />
+      )}
+      <ArrangeReport report={report} onClose={() => setReport(null)} />
       {trackId && harmonizing && (
         <HarmonyDialog
           trackId={trackId}

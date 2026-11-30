@@ -67,6 +67,8 @@ function setup() {
         report: { barsAnalyzed: 12, drums: 0.9, harmony: 0.75, bass: 0.8 },
       };
     if (cmd === "convert_rhythm") return project();
+    if (cmd === "auto_arrange")
+      return { project: project(), report: ["Ritmo: Bambuco sureño, con la plantilla «Base» (6/8, 1 compás(es)).", "Sin percusión: la plantilla no tiene golpes de percusión."] };
     return null;
   });
   const setProject = vi.fn();
@@ -165,4 +167,21 @@ test("catálogo de ritmos con las descripciones y aprender desde una ficha", asy
   expect(screen.getByLabelText("Ritmo o género", { selector: "input[placeholder]" })).toHaveValue("Pasillo");
   await user.click(screen.getByRole("button", { name: "Aprender" }));
   await waitFor(() => expect(calls.find((c) => c.cmd === "learn_pattern")?.args).toMatchObject({ genre: "Pasillo" }));
+});
+
+test("arreglo automático: envía melodía, plantilla y segunda voz y explica el resultado", async () => {
+  const user = userEvent.setup();
+  const { calls, setProject } = setup();
+  await screen.findByText("Cumbia");
+  const panel = screen.getByRole("region", { name: /Arreglo automático/ });
+  const run = within(panel).getByRole("button", { name: "Crear arreglo" });
+  expect(run).toBeDisabled();
+  await user.selectOptions(within(panel).getByLabelText("Plantilla de ritmo"), "p-bam");
+  await user.selectOptions(within(panel).getByLabelText("Segunda voz"), "");
+  await user.click(run);
+  await waitFor(() => expect(setProject).toHaveBeenCalled());
+  expect(calls.find((c) => c.cmd === "auto_arrange")?.args).toEqual({ request: { melody: "t1", pattern: "p-bam", secondVoice: null } });
+  const dialog = await screen.findByRole("dialog", { name: "Qué se hizo y por qué" });
+  expect(within(dialog).getAllByRole("listitem")).toHaveLength(2);
+  expect(within(dialog).getByText(/Sin percusión/)).toBeInTheDocument();
 });

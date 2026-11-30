@@ -10,10 +10,12 @@ import {
   type ProjectView,
   type RhythmPattern,
   type RhythmSection,
+  type VoiceInterval,
 } from "../lib/api";
 import { errorMessage, t } from "../i18n";
 import { Modal } from "../components/Modal";
 import { useToast } from "../components/Toasts";
+import { ArrangeReport } from "../components/ArrangeReport";
 import {
   DEGREE_LABEL,
   DEGREES,
@@ -199,6 +201,8 @@ export function Rhythms({ project, setProject }: { project: ProjectView; setProj
           }}
         />
       )}
+
+      <AutoArrangePanel project={project} patterns={patterns ?? []} setProject={setProject} />
 
       <ConvertPanel project={project} patterns={patterns ?? []} setProject={setProject} />
 
@@ -764,6 +768,83 @@ function GenreCatalog({ genres, canLearn, onLearn }: { genres: GenreView[]; canL
           </ul>
         </div>
       ))}
+    </section>
+  );
+}
+
+/** Arreglo automático con una plantilla y la instrumentación de su ritmo. */
+function AutoArrangePanel({ project, patterns, setProject }: { project: ProjectView; patterns: RhythmPattern[]; setProject: (p: ProjectView) => void }) {
+  const melodies = project.tracks.filter((tr) => tr.kind === "instrument" && tr.noteCount > 0);
+  const [melody, setMelody] = useState(melodies[0]?.id ?? "");
+  const [pattern, setPattern] = useState("");
+  const [voice, setVoice] = useState<VoiceInterval | "">("third_below");
+  const [busy, setBusy] = useState(false);
+  const [report, setReport] = useState<string[] | null>(null);
+  const toast = useToast();
+  useEffect(() => {
+    if (!melodies.some((m) => m.id === melody)) setMelody(melodies[0]?.id ?? "");
+  }, [melodies, melody]);
+  const run = async () => {
+    setBusy(true);
+    try {
+      const r = await api.autoArrange({ melody, pattern, secondVoice: voice || null });
+      setProject(r.project);
+      setReport(r.report);
+    } catch (e) {
+      toast("error", errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="panel" aria-labelledby="auto-arrange-title">
+      <h2 id="auto-arrange-title">
+        <Sparkles size={18} /> {t("arrange.title")}
+      </h2>
+      {melodies.length === 0 ? (
+        <p className="muted">{t("rhythm.need_melody")}</p>
+      ) : (
+        <>
+          <label className="field">
+            <span>{t("rhythm.melody")}</span>
+            <select className="select" value={melody} onChange={(e) => setMelody(e.target.value)}>
+              {melodies.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>{t("arrange.pattern")}</span>
+            <select className="select" value={pattern} onChange={(e) => setPattern(e.target.value)}>
+              <option value="">{t("rhythm.none")}</option>
+              {patterns.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.genre || t("rhythm.no_genre")} · {p.name} ({p.meter.numerator}/{p.meter.denominator})
+                  {p.validated ? "" : ` — ${t("rhythm.unvalidated")}`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>{t("voice.title")}</span>
+            <select className="select" value={voice} onChange={(e) => setVoice(e.target.value as VoiceInterval | "")}>
+              <option value="">{t("arrange.no_voice")}</option>
+              <option value="third_below">{t("voice.third_below")}</option>
+              <option value="sixth_below">{t("voice.sixth_below")}</option>
+              <option value="third_above">{t("voice.third_above")}</option>
+            </select>
+          </label>
+          <p className="small muted">{t("arrange.note")}</p>
+          <div className="modal-actions">
+            <button className="btn btn-primary" disabled={busy || !pattern || !melody} onClick={run}>
+              {busy ? t("rhythm.converting") : t("arrange.run")}
+            </button>
+          </div>
+        </>
+      )}
+      <ArrangeReport report={report} onClose={() => setReport(null)} />
     </section>
   );
 }
