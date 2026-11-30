@@ -350,7 +350,34 @@ export interface RhythmCandidate {
   pulseBpm: number;
   coverage: number;
   layers: LayerMatch[];
+  melodic: { trait: string; ok: boolean; explanation: string }[];
+  rhythmScore: number;
   explanation: string[];
+}
+
+export interface KeyReport {
+  key: { fifths: number; mode: string };
+  name: string;
+  confidence: "alta" | "media" | "baja";
+  alternatives: [string, number][];
+  tuningCents: number;
+  explanation: string[];
+}
+
+export interface MelodyFeatures {
+  notes: number;
+  diatonicFit: number;
+  pentatonicFit: number;
+  extraDegrees: number;
+  extraPcs: [number, number];
+  rangeSemitones: number;
+  intervals: [number, number, number, number];
+  descendingPhrases: number;
+  stepsUp: number;
+  stepsDown: number;
+  parallelThirds: number;
+  ostinato: number;
+  notesPerSecond: number;
 }
 
 export interface IdentifyResult {
@@ -358,6 +385,9 @@ export interface IdentifyResult {
   summary: string[];
   windows: number;
   source: string;
+  key: KeyReport | null;
+  melody: MelodyFeatures | null;
+  melodySource: string | null;
 }
 
 export interface DraftsInstalled {

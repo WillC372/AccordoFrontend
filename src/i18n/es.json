@@ -534,9 +534,9 @@
   "cmd.second_voice": "crear segunda voz",
   "cmd.auto_arrange": "arreglo automático",
   "error.arrange.empty": "La segunda voz no cabe en el registro de ese instrumento.",
-  "identify.button": "Identificar ritmo…",
-  "identify.title": "Identificar el ritmo de una canción",
-  "identify.note": "ACCORDO separa batería, bajo y resto, detecta los ataques de cada capa y compara la grabación con cada plantilla de tu biblioteca, por tramos de 6 s y buscando el tempo y el compás de arranque que mejor encajan. Te dice cuál se parece más y por qué: qué golpes coinciden, cuáles faltan y qué separa a los ritmos parecidos. Solo reconoce ritmos que tengan plantilla, y no hace falta alinear el clip ni fijar el tempo. Analiza hasta 120 s; tarda aproximadamente lo que dura el fragmento.",
+  "identify.button": "Identificar ritmo y tonalidad…",
+  "identify.title": "Identificar el ritmo y la tonalidad de una canción",
+  "identify.note": "ACCORDO separa voz, batería, bajo y resto. Para el ritmo, sigue los pulsos de la grabación (admite que el tempo varíe), mide dónde caen los ataques de cada capa dentro del pulso y los compara con cada plantilla de tu biblioteca. Para la tonalidad, mide la afinación, la compensa y compara las notas que suenan con los perfiles de las 24 tonalidades; la nota en que termina el bajo ayuda a decidir entre relativas (p. ej. Mi menor y Sol mayor). También transcribe la melodía y comprueba los rasgos que tu descripción de cada ritmo menciona (escala, ámbito, intervalos, contorno, terceras, ostinatos). Solo reconoce ritmos que tengan plantilla. Analiza hasta 120 s y tarda aproximadamente lo que dura el fragmento.",
   "identify.run": "Identificar",
   "identify.again": "Volver a identificar",
   "identify.summary": "Resumen",
@@ -551,5 +551,10 @@
   "drafts.kept": "{n} ya estaban y no se tocaron (por si los editaste). Si borras uno, vuelve a añadirse.",
   "drafts.without": "{name}: sin borrador. {reason}",
   "drafts.note": "Cada borrador explica en sus notas qué sale de tu descripción y qué es un supuesto de ACCORDO. No se aprendieron de grabaciones: corrígelos o reemplázalos por plantillas aprendidas, y márcalos como validados cuando un músico los revise.",
-  "rhythm.off_grid": "Esta plantilla tiene {n} golpe(s) fuera de la cuadrícula (por ejemplo, tresillos). Si la guardas desde aquí se redondean a la cuadrícula; para conservarlos, no la guardes desde el editor."
+  "rhythm.off_grid": "Esta plantilla tiene {n} golpe(s) fuera de la cuadrícula (por ejemplo, tresillos). Si la guardas desde aquí se redondean a la cuadrícula; para conservarlos, no la guardes desde el editor.",
+  "identify.key": "Tonalidad",
+  "identify.confidence": "confianza {level}",
+  "identify.alternatives": "Otras posibles: {list}.",
+  "identify.melody": "Melodía medida",
+  "identify.melody_text": "Tomada de {source} ({notes} notas). Las notas {extra}, que la pentatónica no tiene, ocupan el {extraPct} % del tiempo; ámbito de {range} semitonos; unísonos y segundas: {steps} % de los movimientos; frases que terminan más abajo: {down} %; notas con tercera paralela: {thirds} %; figuras repetidas del acompañamiento: {ostinato} %."
 }

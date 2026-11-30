@@ -77,16 +77,29 @@ function setup(extra: RhythmPattern[] = []) {
       return {
         source: "ref.wav",
         windows: 9,
+        key: {
+          key: { fifths: 1, mode: "Minor" },
+          name: "Mi menor",
+          confidence: "alta",
+          alternatives: [["Sol mayor", 0.6], ["La menor", 0.5]],
+          tuningCents: 18,
+          explanation: ["Tonalidad: Mi menor (confianza alta).", "La grabación está afinada +18 cents respecto a La = 440 Hz; se compensó antes de calcular."],
+        },
+        melody: {
+          notes: 120, diatonicFit: 0.95, pentatonicFit: 0.93, extraDegrees: 0.02, extraPcs: [9, 2], rangeSemitones: 14,
+          intervals: [0.2, 0.4, 0.3, 0.1], descendingPhrases: 0.7, stepsUp: 0.3, stepsDown: 0.5, parallelThirds: 0.25, ostinato: 0.3, notesPerSecond: 3,
+        },
+        melodySource: "voz",
         summary: ["Se compararon 2 plantilla(s) con 9 tramo(s).", "Lo más parecido: Bambuco sureño («Base») con 82 %."],
         candidates: [
           {
             patternId: "p-bam", name: "Base", genre: "Bambuco sureño", genreId: "bambuco_sureno", meter: [6, 8], validated: false, score: 0.82,
-            pulseBpm: 92, coverage: 0.9, layers: [],
+            pulseBpm: 92, coverage: 0.9, layers: [], melodic: [], rhythmScore: 0.82,
             explanation: ["Bambuco sureño · Base (6/8): coincidencia 82 %.", "Bombo: 90 %. Coinciden: pulso 1."],
           },
           {
             patternId: "p-cum", name: "Base", genre: "Cumbia", genreId: null, meter: [2, 4], validated: true, score: 0.4,
-            pulseBpm: 140, coverage: 0.6, layers: [],
+            pulseBpm: 140, coverage: 0.6, layers: [], melodic: [], rhythmScore: 0.4,
             explanation: ["Cumbia · Base (2/4): coincidencia 40 %.", "Caja: 20 %. En la plantilla pero no se oye: pulso 2."],
           },
         ],
@@ -215,7 +228,7 @@ test("identificar ritmo: compara el clip con las plantillas y explica el resulta
   const { calls } = setup();
   await screen.findByText("Cumbia");
   await user.click(screen.getByRole("button", { name: /Identificar ritmo/ }));
-  const dialog = screen.getByRole("dialog", { name: "Identificar el ritmo de una canción" });
+  const dialog = screen.getByRole("dialog", { name: "Identificar el ritmo y la tonalidad de una canción" });
   await user.click(within(dialog).getByRole("button", { name: "Identificar" }));
   const list = await within(dialog).findByRole("list", { name: "Plantillas de más a menos parecida" });
   expect(calls.find((c) => c.cmd === "identify_rhythm")?.args).toEqual({ trackId: "t2", clipId: "c0" });
@@ -228,6 +241,14 @@ test("identificar ritmo: compara el clip con las plantillas y explica el resulta
   expect(items[0].querySelector("details")).toHaveAttribute("open");
   expect(items[1].querySelector("details")).not.toHaveAttribute("open");
   expect(within(dialog).getByRole("button", { name: "Volver a identificar" })).toBeEnabled();
+  // Tonalidad y melodía medida.
+  const key = within(dialog).getByRole("region", { name: "Tonalidad" });
+  expect(within(key).getByText(/Mi menor/)).toBeInTheDocument();
+  expect(within(key).getByText("confianza alta")).toBeInTheDocument();
+  expect(within(key).getByText(/\+18 cents/)).toBeInTheDocument();
+  expect(within(key).getByText("Otras posibles: Sol mayor, La menor.")).toBeInTheDocument();
+  const melody = within(dialog).getByRole("region", { name: "Melodía medida" });
+  expect(melody).toHaveTextContent("Tomada de voz (120 notas). Las notas La y Re, que la pentatónica no tiene, ocupan el 2 %");
 });
 
 test("añadir borradores: dice qué se añadió, qué se conservó y qué no tiene borrador", async () => {

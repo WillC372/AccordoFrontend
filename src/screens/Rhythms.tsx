@@ -11,6 +11,7 @@ import {
   type RhythmPattern,
   type DraftsInstalled,
   type IdentifyResult,
+  type MelodyFeatures,
   type RhythmSection,
   type VoiceInterval,
 } from "../lib/api";
@@ -591,6 +592,24 @@ function LearnDialog({
   );
 }
 
+const PCS = ["Do", "Do♯", "Re", "Mi♭", "Mi", "Fa", "Fa♯", "Sol", "La♭", "La", "Si♭", "Si"];
+const pc = (x: number) => Math.round(x * 100);
+
+/** Parámetros del resumen de la melodía medida. */
+export function melodyParams(m: MelodyFeatures, source: string | null): Record<string, string | number> {
+  return {
+    source: source ?? "",
+    notes: m.notes,
+    extra: `${PCS[m.extraPcs[0]]} y ${PCS[m.extraPcs[1]]}`,
+    extraPct: pc(m.extraDegrees),
+    range: m.rangeSemitones,
+    steps: pc(m.intervals[0] + m.intervals[1]),
+    down: pc(m.descendingPhrases),
+    thirds: pc(m.parallelThirds),
+    ostinato: pc(m.ostinato),
+  };
+}
+
 /** Identifica el ritmo de un clip frente a las plantillas y explica por qué. */
 function IdentifyDialog({ open, project, onClose }: { open: boolean; project: ProjectView; onClose: () => void }) {
   const clips = useMemo(
@@ -639,6 +658,27 @@ function IdentifyDialog({ open, project, onClose }: { open: boolean; project: Pr
               <li key={i}>{line}</li>
             ))}
           </ul>
+          {result.key && (
+            <section aria-label={t("identify.key")}>
+              <h3 className="identify-heading">
+                {t("identify.key")}: {result.key.name} <span className="badge">{t("identify.confidence", { level: result.key.confidence })}</span>
+              </h3>
+              <ul className="arrange-report small">
+                {result.key.explanation.slice(1).map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+                {result.key.alternatives.length > 0 && (
+                  <li>{t("identify.alternatives", { list: result.key.alternatives.map(([n]) => n).join(", ") })}</li>
+                )}
+              </ul>
+            </section>
+          )}
+          {result.melody && (
+            <section aria-label={t("identify.melody")}>
+              <h3 className="identify-heading">{t("identify.melody")}</h3>
+              <p className="small">{t("identify.melody_text", melodyParams(result.melody, result.melodySource))}</p>
+            </section>
+          )}
           <ol className="identify-candidates" aria-label={t("identify.candidates")}>
             {result.candidates.map((c, i) => (
               <li key={c.patternId}>
