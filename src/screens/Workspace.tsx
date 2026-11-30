@@ -259,7 +259,7 @@ function Tracks({ project, run, setProject }: { project: ProjectView; run: Run; 
     const path = await openDialog({
       multiple: false,
       title: t("tracks.import"),
-      filters: [{ name: t("tracks.import_filter"), extensions: ["wav", "flac", "mp3", "ogg", "aif", "aiff"] }],
+      filters: [{ name: t("tracks.import_filter"), extensions: ["wav", "flac", "mp3", "ogg", "aif", "aiff", "m4a", "mp4", "aac"] }],
     });
     if (typeof path !== "string") return;
     setImporting(true);
