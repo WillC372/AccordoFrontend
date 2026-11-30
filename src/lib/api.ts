@@ -297,6 +297,48 @@ export interface HarmonyView {
   options: ChordChoice[][];
 }
 
+export type BassDegree = "root" | "third" | "fifth" | "octave" | "low_fifth";
+
+export interface RhythmPattern {
+  id: string;
+  name: string;
+  genre: string;
+  meter: { numerator: number; denominator: number };
+  bars: number;
+  bass: { at: number; dur: number; degree: BassDegree; velocity: number }[];
+  harmony: { at: number; dur: number; velocity: number }[];
+  percussion: { at: number; dur: number; key: number; velocity: number }[];
+  source: string | null;
+  validated: boolean;
+  notes: string;
+}
+
+export interface LearnReport {
+  barsAnalyzed: number;
+  drums: number;
+  harmony: number;
+  bass: number;
+}
+
+export interface RhythmSection {
+  startBar: number;
+  endBar: number;
+  bass: string | null;
+  harmony: string | null;
+  percussion: string | null;
+}
+
+export interface RhythmRequest {
+  melody: string;
+  sections: RhythmSection[];
+  quantize: "exact" | "sixteenth";
+  keepBeatDuration: boolean;
+  chordsPerBar: number;
+  bassInstrument: string;
+  harmonyInstrument: string;
+  percussionInstrument: string;
+}
+
 export type SeparationMode = "vocals_accompaniment" | "four_stems";
 
 export type AccompanimentStyle = "sustained" | "bass_chord" | "arpeggio";
@@ -393,6 +435,14 @@ export const api = {
     instrumentId: string,
     style: AccompanimentStyle,
   ) => invoke<ProjectView>("apply_accompaniment", { trackId, chords, instrumentId, style }),
+  listPatterns: () => invoke<RhythmPattern[]>("list_patterns"),
+  savePattern: (pattern: RhythmPattern) => invoke<void>("save_pattern", { pattern }),
+  deletePattern: (id: string) => invoke<void>("delete_pattern", { id }),
+  importPattern: (path: string) => invoke<RhythmPattern>("import_pattern", { path }),
+  exportPattern: (id: string, path: string) => invoke<void>("export_pattern", { id, path }),
+  learnPattern: (trackId: string, clipId: string, name: string, genre: string, patternBars: number, threshold: number) =>
+    invoke<{ pattern: RhythmPattern; report: LearnReport }>("learn_pattern", { trackId, clipId, name, genre, patternBars, threshold }),
+  convertRhythm: (request: RhythmRequest) => invoke<ProjectView>("convert_rhythm", { request }),
   separateClip: (trackId: string, clipId: string, mode: SeparationMode) =>
     invoke<ProjectView>("separate_clip", { trackId, clipId, mode }),
   transcribeClip: (trackId: string, clipId: string, instrumentId: string, ignoreWeak: boolean, instrumentRange: boolean) =>

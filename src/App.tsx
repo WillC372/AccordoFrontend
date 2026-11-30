@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AudioWaveform, FileMusic, FolderKanban, GraduationCap, Home, Moon, Sun } from "lucide-react";
+import { AudioWaveform, Drum, FileMusic, FolderKanban, GraduationCap, Home, Moon, Sun } from "lucide-react";
 import { api, type ProjectView } from "./lib/api";
 import { errorMessage, formatDate, t } from "./i18n";
 import { AccordoSymbol } from "./components/Logo";
@@ -10,7 +10,7 @@ import { Welcome } from "./screens/Welcome";
 import { Workspace } from "./screens/Workspace";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 
-type Screen = "home" | "project" | "audio" | "score" | "learn";
+type Screen = "home" | "project" | "audio" | "score" | "learn" | "rhythms";
 
 export function App() {
   const [project, setProject] = useState<ProjectView | null>(null);
@@ -150,6 +150,15 @@ export function App() {
               onClick={() => setScreen("score")}
             >
               <FileMusic size={16} /> {t("nav.score")}
+            </button>
+          )}
+          {project && (
+            <button
+              className="nav-item"
+              aria-current={screen === "rhythms" ? "page" : undefined}
+              onClick={() => setScreen("rhythms")}
+            >
+              <Drum size={16} /> {t("nav.rhythms")}
             </button>
           )}
           {project && (

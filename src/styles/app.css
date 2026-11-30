@@ -1097,3 +1097,78 @@ dialog.modal::backdrop {
   width: auto;
   padding: 0 var(--space-3);
 }
+
+.pattern-editor,
+.convert-panel {
+  grid-column: 1 / -1;
+}
+
+.pattern-grid {
+  display: grid;
+  gap: 2px;
+  overflow-x: auto;
+  padding-bottom: var(--space-1);
+}
+
+.pattern-grid .row-label {
+  display: flex;
+  align-items: center;
+  padding-right: var(--space-2);
+  white-space: nowrap;
+}
+
+.pattern-grid .cell {
+  height: 28px;
+  min-width: 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+  background: var(--bg-elevated, var(--bg-surface));
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.pattern-grid .cell.beat {
+  border-left: 2px solid var(--border-strong, var(--text-muted));
+}
+
+.pattern-grid .cell.bar {
+  border-left: 3px solid var(--accent-gold);
+}
+
+.pattern-grid .cell.on {
+  background: var(--accent-gold);
+  color: var(--text-on-accent);
+}
+
+.pattern-grid .cell.on.drum {
+  background: var(--state-info);
+}
+
+.sections-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.sections-table th {
+  text-align: left;
+  font-weight: 500;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  padding: 0 var(--space-1) var(--space-1);
+}
+
+.sections-table td {
+  padding: 2px var(--space-1);
+}
+
+.sections-table input.input {
+  width: 72px;
+}
+
+.rhythm-problems {
+  color: var(--state-warning);
+  margin: 0;
+}
