@@ -251,16 +251,16 @@ test("identificar ritmo: compara el clip con las plantillas y explica el resulta
   expect(melody).toHaveTextContent("Tomada de voz (120 notas). Las notas La y Re, que la pentatónica no tiene, ocupan el 2 %");
 });
 
-test("añadir borradores: dice qué se añadió, qué se conservó y qué no tiene borrador", async () => {
+test("añadir plantillas de referencia: dice qué se añadió, qué se conservó y qué no tiene plantilla", async () => {
   const user = userEvent.setup();
   const { calls } = setup();
   await screen.findByText("Cumbia");
-  await user.click(screen.getByRole("button", { name: /Añadir borradores/ }));
-  const dialog = await screen.findByRole("dialog", { name: "Borradores de ritmos (sin validar)" });
+  await user.click(screen.getByRole("button", { name: /Añadir plantillas de referencia/ }));
+  const dialog = await screen.findByRole("dialog", { name: "Plantillas de referencia (sin validar)" });
   expect(calls.some((c) => c.cmd === "install_draft_patterns")).toBe(true);
   expect(within(dialog).getByText("Añadidos: Albazo, Capishca.")).toBeInTheDocument();
   expect(within(dialog).getByText(/1 ya estaban y no se tocaron/)).toBeInTheDocument();
-  expect(within(dialog).getByText(/Chicha: sin borrador/)).toBeInTheDocument();
+  expect(within(dialog).getByText(/Chicha: sin plantilla/)).toBeInTheDocument();
   // La biblioteca se vuelve a cargar.
   expect(calls.filter((c) => c.cmd === "list_patterns").length).toBeGreaterThan(1);
 });
