@@ -1267,3 +1267,7 @@ dialog.modal::backdrop {
   margin: 0 0 var(--space-1);
   font-size: var(--text-md, 1rem);
 }
+
+.identify-candidates summary .small {
+  white-space: nowrap;
+}
